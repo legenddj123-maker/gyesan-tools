@@ -1,0 +1,46 @@
+<div class="card">
+  <form id="f" class="form-grid">
+    <div class="row2">
+      <div><label for="birth">생년월일</label><input id="birth" type="date" value="1995-06-15"></div>
+      <div><label for="today">기준일<span class="hint">기본은 오늘</span></label><input id="today" type="date"></div>
+    </div>
+    <button class="primary" type="submit">나이 계산하기</button>
+  </form>
+</div>
+<div id="result" class="card result" aria-live="polite">
+  <div>만 나이</div>
+  <div class="big" id="man"></div>
+  <table class="breakdown"><tbody id="rows"></tbody></table>
+</div>
+<!--AD-->
+<script type="module">
+import { koreanAges } from "../../assets/js/calc/age.js";
+import { rows, show } from "../../assets/js/ui.js";
+const $ = (id) => document.getElementById(id);
+const d = new Date();
+$("today").value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+$("f").addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (!$("birth").value || !$("today").value) return;
+  const r = koreanAges($("birth").value, $("today").value);
+  $("man").textContent = `${r.man}세`;
+  rows($("rows"), [
+    ["연 나이 (올해 - 출생연도)", `${r.yearAge}세`],
+    ["세는 나이 (옛 한국식)", `${r.countingAge}세`],
+    ["다음 생일까지", r.daysToBirthday === 0 ? "오늘이 생일이에요" : `${r.daysToBirthday}일`],
+    ["태어난 지", `${r.daysLived.toLocaleString()}일`],
+  ]);
+  show($("result"));
+});
+$("f").requestSubmit();
+</script>
+<article>
+<h2>만 나이, 연 나이, 세는 나이 차이</h2>
+<ul>
+<li><strong>만 나이:</strong> 태어난 날을 0세로 시작해 생일마다 1살씩 더해요. 2023년 6월 28일부터 법령·계약·공문서의 나이는 원칙적으로 만 나이예요(민법 제158조, 행정기본법 제7조의2).</li>
+<li><strong>연 나이:</strong> 올해 연도에서 출생연도를 뺀 값이에요. 병역법, 청소년보호법 등 일부 법에서 써요.</li>
+<li><strong>세는 나이:</strong> 태어나자마자 1살, 1월 1일마다 1살씩 더하던 옛 방식이에요.</li>
+</ul>
+<h2>이럴 때 만 나이를 확인하세요</h2>
+<p>청년 정책(만 19~34세), 국민연금 수령 나이, 보험 가입 나이, 정년 계산처럼 기준 나이가 정해진 경우 만 나이로 판단해요. 실업급여의 50세 기준도 만 나이예요. 실업급여가 궁금하다면 <a href="../unemployment/">2027 실업급여 계산기</a>를 써 보세요.</p>
+</article>

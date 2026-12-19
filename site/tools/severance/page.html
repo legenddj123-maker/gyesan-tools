@@ -1,0 +1,62 @@
+<div class="card">
+  <form id="f" class="form-grid">
+    <div class="row2">
+      <div><label for="start">입사일</label><input id="start" type="date" value="2024-01-02"></div>
+      <div><label for="end">퇴사일<span class="hint">마지막 근무일 다음 날</span></label><input id="end" type="date" value="2027-01-01"></div>
+    </div>
+    <div><label for="wages">퇴사 전 3개월 급여 합계 (세전)</label><input id="wages" type="text" inputmode="numeric" data-money value="9000000"><span class="hint readout"></span></div>
+    <div class="row2">
+      <div><label for="bonus">최근 1년 상여금 합계</label><input id="bonus" type="text" inputmode="numeric" data-money value="0"></div>
+      <div><label for="leave">최근 1년 연차수당<span class="hint">퇴사 때문에 새로 생기는 미사용 연차수당은 빼고</span></label><input id="leave" type="text" inputmode="numeric" data-money value="0"></div>
+    </div>
+    <div><label for="ordinary">1일 통상임금 (선택)<span class="hint">모르면 비워 두세요. 평균임금보다 크면 이 금액으로 계산해요.</span></label><input id="ordinary" type="text" inputmode="numeric" data-money value=""></div>
+    <button class="primary" type="submit">퇴직금 계산하기</button>
+  </form>
+</div>
+<div id="result" class="card result" aria-live="polite">
+  <div>예상 퇴직금 (세전)</div>
+  <div class="big" id="pay"></div>
+  <div id="msg"></div>
+  <table class="breakdown"><tbody id="rows"></tbody></table>
+  <p class="hint">참고용 추정치예요. 실제 금액은 회사와 고용노동부의 판단과 다를 수 있어요.</p>
+</div>
+<!--AD-->
+<script type="module">
+import { severancePay } from "../../assets/js/calc/severance.js";
+import { won, readNumber, moneyInputs, rows, show } from "../../assets/js/ui.js";
+moneyInputs();
+const $ = (id) => document.getElementById(id);
+$("f").addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (!$("start").value || !$("end").value) return;
+  const r = severancePay({
+    startDate: $("start").value, endDate: $("end").value,
+    last3MonthsWages: readNumber($("wages")), annualBonus: readNumber($("bonus")),
+    annualLeavePay: readNumber($("leave")), dailyOrdinaryWage: readNumber($("ordinary")),
+  });
+  $("pay").textContent = won(r.pay);
+  $("msg").innerHTML = r.eligible ? (r.usedOrdinary ? '<p class="notice">평균임금이 통상임금보다 적어서 통상임금으로 계산했어요.</p>' : "")
+    : '<p class="bad">재직 기간이 1년(365일) 미만이라 법정 퇴직금이 없어요.</p>';
+  rows($("rows"), [
+    ["재직일수", `${r.serviceDays.toLocaleString()}일`],
+    ["평균임금 산정 기간", `${r.periodDays}일`],
+    ["3개월 임금 총액 (상여·연차 3/12 포함)", won(r.wages3)],
+    ["1일 평균임금", `${r.dailyAvg.toLocaleString("ko-KR")}원`],
+    ["퇴직금 = 1일 평균임금 × 30 × 재직일수 ÷ 365", won(r.pay), "total"],
+  ]);
+  show($("result"));
+});
+$("f").requestSubmit();
+</script>
+<article>
+<h2>퇴직금 계산 공식</h2>
+<p>법정 퇴직금은 1일 평균임금 × 30일 × (재직일수 ÷ 365)예요(근로자퇴직급여 보장법 제8조). 1일 평균임금은 퇴사 전 3개월 동안 받은 임금 총액을 그 3개월의 달력 일수(89~92일)로 나눠요(근로기준법 제2조).</p>
+<h2>상여금·연차수당은 이렇게 들어가요</h2>
+<p>퇴사 전 1년간 받은 상여금과 연차수당은 3/12만큼 3개월 임금에 더해요. 예를 들어 1년 상여금이 400만 원이면 100만 원이 더해져요.</p>
+<h2>퇴직금을 못 받는 경우</h2>
+<ul>
+<li>계속 근로기간이 1년 미만</li>
+<li>4주 평균 1주 소정근로시간이 15시간 미만</li>
+</ul>
+<p>퇴직연금(DC형)에 가입했다면 회사가 매년 적립한 금액과 운용 수익이 퇴직금이 돼서 이 계산과 다를 수 있어요.</p>
+</article>

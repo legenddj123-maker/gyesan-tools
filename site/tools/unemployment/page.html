@@ -1,0 +1,65 @@
+<div class="card">
+  <form id="f" class="form-grid">
+    <div><label for="wage">퇴사 전 월 평균 급여 (세전)<span class="hint">최근 3개월 평균. 정기 상여금이 있으면 1년치의 1/12을 더해 넣으세요</span></label><input id="wage" type="text" inputmode="numeric" data-money value="3000000"><span class="hint readout"></span></div>
+    <div class="row2">
+      <div><label for="years">고용보험 가입 기간</label>
+        <select id="years"><option value="0.5">1년 미만</option><option value="2" selected>1년 이상 3년 미만</option><option value="4">3년 이상 5년 미만</option><option value="7">5년 이상 10년 미만</option><option value="12">10년 이상</option></select></div>
+      <div><label for="hours">1일 소정근로시간</label><input id="hours" type="number" min="1" max="8" value="8"></div>
+    </div>
+    <label class="check"><input id="age50" type="checkbox"> 퇴사일 기준 만 50세 이상이거나 장애인이에요</label>
+    <button class="primary" type="submit">실업급여 계산하기</button>
+  </form>
+</div>
+<div id="result" class="card result" aria-live="polite">
+  <div>예상 실업급여 총액</div>
+  <div class="big" id="total"></div>
+  <div class="hint" id="sub"></div>
+  <table class="breakdown"><tbody id="rows"></tbody></table>
+  <p class="hint">참고용 추정치예요. 실제 금액은 관할 고용센터 심사의 판단과 다를 수 있어요.</p>
+</div>
+<!--AD-->
+<script type="module">
+import { unemploymentBenefit } from "../../assets/js/calc/unemployment.js";
+import { won, readNumber, moneyInputs, rows, show } from "../../assets/js/ui.js";
+moneyInputs();
+const $ = (id) => document.getElementById(id);
+$("f").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const monthly = readNumber($("wage"));
+  const avgDailyWage = (monthly * 12) / 365; // 3개월 달력 일수(89~92일) 대신 연 평균으로 근사
+  const r = unemploymentBenefit({ avgDailyWage, dailyHours: Number($("hours").value) || 8, insuredYears: Number($("years").value), age50OrDisabled: $("age50").checked });
+  $("total").textContent = won(r.total);
+  $("sub").textContent = `하루 ${won(r.daily)} × ${r.days}일 · 한 달(30일) 약 ${won(r.monthly30)}`;
+  rows($("rows"), [
+    ["1일 평균임금 (월급 × 12 ÷ 365, 근사)", won(avgDailyWage)],
+    ["평균임금의 60%", won(avgDailyWage * 0.6)],
+    ["적용 기준", r.applied],
+    ["2027년 1일 하한액", won(r.floor)],
+    ["1일 상한액", won(r.cap)],
+    ["받는 날 수 (소정급여일수)", `${r.days}일`],
+    ["총액", won(r.total), "total"],
+  ]);
+  show($("result"));
+});
+$("f").requestSubmit();
+</script>
+<article>
+<h2>2027년 실업급여 하루 얼마?</h2>
+<p>구직급여 하루치는 퇴사 전 평균임금의 60%예요. 다만 하한액과 상한액이 있어요. 하한액은 최저임금의 80% × 1일 소정근로시간이라 2027년 최저시급 10,700원을 넣으면 8시간 기준 68,480원이에요. 상한액은 2026년 1월부터 68,100원인데, 하한액이 더 높아서 2027년에는 대부분 하루 68,480원을 받게 돼요.</p>
+<h2>받는 기간 (소정급여일수)</h2>
+<table class="breakdown"><tbody>
+<tr><td>고용보험 가입 기간</td><td>50세 미만 / 50세 이상·장애인</td></tr>
+<tr><td>1년 미만</td><td>120일 / 120일</td></tr>
+<tr><td>1년 이상 3년 미만</td><td>150일 / 180일</td></tr>
+<tr><td>3년 이상 5년 미만</td><td>180일 / 210일</td></tr>
+<tr><td>5년 이상 10년 미만</td><td>210일 / 240일</td></tr>
+<tr><td>10년 이상</td><td>240일 / 270일</td></tr>
+</tbody></table>
+<h2>받으려면 필요한 조건</h2>
+<ul>
+<li>퇴사 전 18개월 동안 고용보험 가입일(피보험 단위기간)이 180일 이상</li>
+<li>회사 사정 등 비자발적 퇴사 (자진 퇴사는 정당한 사유가 있을 때만)</li>
+<li>일할 의사와 능력이 있고 적극적으로 재취업 활동을 할 것</li>
+</ul>
+<p class="notice">2026년 9월 1일 발표된 고용보험 제도개편 방안(주 6일분 지급 등)은 정부안이라 반영하지 않았어요. 법이 바뀌면 이 페이지도 갱신해요.</p>
+</article>

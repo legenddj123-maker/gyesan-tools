@@ -1,0 +1,55 @@
+<div class="card">
+  <form id="f" class="form-grid">
+    <div class="row2">
+      <div><label for="hourly">시급</label><input id="hourly" type="text" inputmode="numeric" data-money value="10700"></div>
+      <div><label for="hours">1주 근무시간<span class="hint">휴게시간 제외, 약속된 시간</span></label><input id="hours" type="number" min="1" max="68" step="0.5" value="20"></div>
+    </div>
+    <button class="primary" type="submit">주휴수당 계산하기</button>
+  </form>
+</div>
+<div id="result" class="card result" aria-live="polite">
+  <div>주휴수당 (1주)</div>
+  <div class="big" id="holiday"></div>
+  <div id="msg"></div>
+  <table class="breakdown"><tbody id="rows"></tbody></table>
+  <p class="hint">참고용 추정치예요. 실제 금액은 근로계약과 고용노동부의 판단과 다를 수 있어요.</p>
+</div>
+<!--AD-->
+<script type="module">
+import { partTimePay, minimumMonthly } from "../../assets/js/calc/parttime.js";
+import { won, readNumber, moneyInputs, rows, show } from "../../assets/js/ui.js";
+moneyInputs();
+const $ = (id) => document.getElementById(id);
+$("f").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const hours = Number($("hours").value) || 0;
+  const r = partTimePay({ hourly: readNumber($("hourly")), weeklyHours: hours });
+  $("holiday").textContent = won(r.weeklyHoliday);
+  const msgs = [];
+  if (hours < 15) msgs.push('<p class="bad">주 15시간 미만이라 주휴수당이 생기지 않아요.</p>');
+  if (r.belowMinimum) msgs.push(`<p class="notice">입력한 시급이 2027년 최저임금 ${won(r.minimumHourly)}보다 낮아요.</p>`);
+  if (hours > 40) msgs.push('<p class="notice">주 40시간을 넘는 시간은 연장근로라 5인 이상 사업장이면 1.5배를 받아야 해요. 이 계산에는 넣지 않았어요.</p>');
+  $("msg").innerHTML = msgs.join("");
+  rows($("rows"), [
+    ["주휴시간", `${r.holidayHours.toFixed(1)}시간`],
+    ["주급 (근무분)", won(r.weeklyBase)],
+    ["주급 (주휴수당 포함)", won(r.weekly)],
+    ["월 환산 시간 (주휴 포함)", `${r.monthlyHours}시간`],
+    ["예상 월급 (세전)", won(r.monthly), "total"],
+  ]);
+  show($("result"));
+});
+$("f").requestSubmit();
+</script>
+<article>
+<h2>주휴수당 계산 공식</h2>
+<p>주휴수당은 (1주 근무시간 ÷ 40) × 8 × 시급이에요. 주 40시간 이상이면 8시간분으로 고정돼요. 예를 들어 2027년 최저시급 10,700원으로 주 20시간 일하면 주휴시간은 4시간, 주휴수당은 42,800원이에요.</p>
+<h2>2027년 최저임금 한눈에</h2>
+<ul>
+<li>시급 10,700원 (2026년 10,320원에서 3.7% 인상)</li>
+<li>주 40시간 월급 2,236,300원 (209시간 기준)</li>
+<li>주 15시간 미만 근무는 주휴수당, 연차, 퇴직금이 적용되지 않아요.</li>
+</ul>
+<h2>세금은 얼마나 떼나요?</h2>
+<p>알바도 4대보험에 가입하면 국민연금, 건강보험, 고용보험이 빠지고, 사업소득(3.3%)으로 처리하면 3.3%가 빠져요. 월급이 정해졌다면 <a href="../salary/">연봉 실수령액 계산기</a>에 월급 × 12를 넣어 실수령액을 확인해 보세요.</p>
+</article>

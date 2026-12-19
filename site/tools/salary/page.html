@@ -1,0 +1,58 @@
+<div class="card">
+  <form id="f" class="form-grid">
+    <div><label for="salary">연봉 (세전, 퇴직금 제외)</label><input id="salary" type="text" inputmode="numeric" data-money value="36000000"><span class="hint readout"></span></div>
+    <div class="row2">
+      <div><label for="nontax">월 비과세 금액<span class="hint">식대 최대 20만 원</span></label><input id="nontax" type="text" inputmode="numeric" data-money value="200000"></div>
+      <div><label for="family">부양가족 수<span class="hint">본인 포함</span></label><input id="family" type="number" min="1" max="11" value="1"></div>
+    </div>
+    <div><label for="children">8~20세 자녀 수</label><input id="children" type="number" min="0" max="10" value="0"></div>
+    <label class="check"><input id="proposed" type="checkbox"> 고용보험 정부안 1.0% 적용해 보기 <span class="hint">(현행 0.9%, 2026.9.1. 고용노동부 개편안)</span></label>
+    <button class="primary" type="submit">실수령액 계산하기</button>
+  </form>
+</div>
+<div id="result" class="card result" aria-live="polite">
+  <div>한 달 실수령액</div>
+  <div class="big" id="net"></div>
+  <div class="hint" id="annual"></div>
+  <table class="breakdown"><tbody id="rows"></tbody></table>
+  <p class="hint">참고용 추정치예요. 실제 금액은 회사 급여 담당과 국세청의 판단과 다를 수 있어요.</p>
+</div>
+<!--AD-->
+<script type="module">
+import { netSalary } from "../../assets/js/calc/salary.js";
+import { won, readNumber, moneyInputs, rows, show } from "../../assets/js/ui.js";
+moneyInputs();
+const $ = (id) => document.getElementById(id);
+$("f").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const r = netSalary({
+    annualSalary: readNumber($("salary")),
+    nonTaxableMonthly: readNumber($("nontax")),
+    family: Number($("family").value) || 1,
+    children: Number($("children").value) || 0,
+    useProposedEmployment: $("proposed").checked,
+  });
+  $("net").textContent = won(r.net);
+  $("annual").textContent = `연 환산 ${won(r.annualNet)} · 세전 월급 ${won(r.monthlyGross)}`;
+  rows($("rows"), [
+    ["국민연금 (5%)", won(r.pension)],
+    ["건강보험 (3.595%)", won(r.health)],
+    ["장기요양보험 (건강보험료의 13.90%)", won(r.care)],
+    [`고용보험 (${$("proposed").checked ? "1.0% 정부안" : "0.9%"})`, won(r.employment)],
+    ["소득세 (간이세액표 산식 추정)", won(r.incomeTax)],
+    ["지방소득세 (소득세의 10%)", won(r.localTax)],
+    ["공제 합계", won(r.deductions), "total"],
+  ]);
+  show($("result"));
+});
+$("f").requestSubmit();
+</script>
+<article>
+<h2>2027년 월급에서 무엇이 빠지나요?</h2>
+<p>월급에서는 4대보험(국민연금, 건강보험, 장기요양보험, 고용보험)과 소득세, 지방소득세가 빠져요. 2027년에는 국민연금 보험료율이 9.5%에서 10%로 올라서 근로자 몫이 월 과세급여의 5%가 됐어요. 건강보험료율은 7.19%로 동결돼 근로자 몫은 3.595% 그대로이고, 장기요양보험료는 건강보험료의 13.90%로 올랐어요.</p>
+<p>국민연금은 기준소득월액 상한 659만 원, 하한 41만 원(2026년 7월~2027년 6월 적용)을 넘으면 그 금액으로 계산해요. 그래서 월 과세급여가 659만 원을 넘으면 국민연금은 329,500원으로 고정돼요.</p>
+<h2>소득세는 어떻게 계산했나요?</h2>
+<p>회사는 매달 국세청 근로소득 간이세액표로 소득세를 떼요. 이 계산기는 소득세법 시행령 별표2에 적힌 간이세액표 산출 방법(근로소득공제, 인적공제, 국민연금 공제, 특별소득공제 산식, 기본세율, 근로소득세액공제)을 그대로 따라 계산해요. 표의 구간 값과 몇천 원 차이가 날 수 있고, 최종 세금은 연말정산에서 확정돼요.</p>
+<h2>고용보험 1.0%는 확정인가요?</h2>
+<p>아니에요. 고용노동부가 2026년 9월 1일 발표한 고용보험 제도개편 방안에 실업급여 보험료율을 1.8%에서 2.0%로(근로자 0.9%→1.0%) 올리는 안이 들어 있지만, 시행령 개정 전이라 정부안이에요. 체크박스로 인상됐을 때 월 공제액이 얼마나 늘어나는지 미리 볼 수 있어요.</p>
+</article>

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<link rel="canonical" href="{{canonical}}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="{{site_name}}">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:url" content="{{canonical}}">
+<meta property="og:locale" content="ko_KR">
+<meta name="theme-color" content="#1f6feb">
+{{verification}}
+<link rel="icon" href="{{root}}favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="{{root}}assets/style.css?v={{version}}">
+{{adsense_head}}
+{{jsonld}}
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="logo" href="{{root}}">{{site_name}}</a>
+    <span class="tagline">{{tagline}}</span>
+  </div>
+</header>
+<main class="wrap">
+{{breadcrumb}}
+{{content}}
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <nav><a href="{{root}}">전체 계산기</a> · <a href="{{root}}about/">소개</a> · <a href="{{root}}privacy/">개인정보처리방침</a></nav>
+    <p>계산 결과는 참고용 추정치예요. 법령·요율은 각 페이지에 적힌 기준일과 출처를 따르며, 최종 확인은 관계 기관에서 해 주세요. 입력한 값은 브라우저 안에서만 계산되고 서버로 전송되지 않아요.</p>
+    <p>요율 최종 점검일 {{checked_at}} · © {{year}} {{site_name}}</p>
+  </div>
+</footer>
+</body>
+</html>
