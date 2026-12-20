@@ -47,3 +47,5 @@ article p,article li{font-size:1rem}
 .site-footer .wrap{padding-top:16px;padding-bottom:24px}
 @media (max-width:520px){.row2{grid-template-columns:1fr}.big{font-size:1.7rem}h1{font-size:1.4rem}}
 .check .hint{display:inline}
+
+pre{overflow-x:auto;background:#f5f6f8;padding:12px;border-radius:8px;font-size:13px;white-space:pre}

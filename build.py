@@ -141,9 +141,48 @@ def static_pages():
     (DIST / "404").rmdir()
 
 
+REPO = "legenddj123-maker/gyesan-tools"
+
+
+def mcp_page():
+    """AI 에이전트용 MCP 서버 안내 페이지와 llms.txt (도구 목록은 mcp/manifest.json 에서 읽는다)."""
+    manifest = json.loads((ROOT / "mcp" / "manifest.json").read_text(encoding="utf-8"))
+    tools = "".join(f"<li><code>{esc(t['name'])}</code>: {esc(t['description'])}</li>" for t in manifest["tools"])
+    npx = f"npx -y github:{REPO}"
+    cfg = json.dumps({"mcpServers": {"gyesan": {"command": "npx", "args": ["-y", f"github:{REPO}"]}}}, indent=2)
+    content = (
+        '<h1>AI 에이전트용 계산 도구 (MCP 서버)</h1>'
+        '<p class="lead">이 사이트의 계산기를 Claude 같은 AI 에이전트가 직접 호출할 수 있게 MCP(Model Context Protocol) 서버로 무료 공개했어요. '
+        '사이트와 똑같은 계산 코드와 요율표를 써서, 에이전트가 한국 급여·노무 숫자를 지어내지 않고 출처가 붙은 값을 받아 가요.</p>'
+        '<article><p>AI 비서에게 "연봉 4,200만 원이면 실수령액이 얼마야?"라고 물으면, 일반 모델은 오래된 요율로 계산하거나 숫자를 그럴듯하게 만들어 내기 쉬워요. '
+        f'이 서버를 연결하면 에이전트가 {RATES["year"]}년 국민연금·건강보험·장기요양·고용보험 요율과 근로소득 간이세액표 산식으로 계산한 결과를 받고, 각 요율의 법령 출처와 상태(확정 또는 정부안)도 함께 받아요. '
+        '계산은 사용자 컴퓨터 안에서만 실행되고 입력값을 어디에도 보내지 않아요. 외부 패키지 의존성도 없어요.</p>'
+        f'<p>요율은 이 사이트와 같은 파일(rates.js) 한 곳에서 관리하고 매주 점검해요. 마지막 점검일은 {RATES["checkedAt"]}이에요.</p></article>'
+        f'<h2>제공 도구</h2><ul>{tools}</ul>'
+        '<h2>연결 방법</h2>'
+        f'<p><strong>Claude Desktop:</strong> <a href="https://github.com/{REPO}/releases/latest/download/gyesan-tools.mcpb">gyesan-tools.mcpb</a>를 내려받아 두 번 클릭하면 설치돼요.</p>'
+        f'<p><strong>Claude Code:</strong></p><pre><code>claude mcp add gyesan -- {npx}</code></pre>'
+        f'<p><strong>그 밖의 MCP 클라이언트</strong> (Node.js 18 이상 필요):</p><pre><code>{esc(cfg)}</code></pre>'
+        f'<p>소스: <a href="https://github.com/{REPO}">github.com/{REPO}</a></p>'
+        '<h2>English</h2><p>Free, zero-dependency MCP server exposing Korean payroll and labor calculators: take-home pay with social insurance and withholding tax, '
+        'weekly holiday allowance (주휴수당), statutory severance (퇴직금), unemployment benefit (구직급여), Korean ages, and National Health Insurance dependent eligibility. '
+        'Every statutory rate is returned with its legal source and status. Runs locally; inputs never leave the machine. Results are estimates, not legal or tax advice.</p>'
+    )
+    jsonld = [{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": manifest["display_name"], "url": BASE + "mcp/",
+               "applicationCategory": "DeveloperApplication", "operatingSystem": "All", "softwareVersion": manifest["version"],
+               "offers": {"@type": "Offer", "price": "0", "priceCurrency": "KRW"}, "description": manifest["description"]}]
+    render("mcp/", f'AI 에이전트용 한국 급여·노무 계산 MCP 서버 | {SITE["name"]}',
+           "연봉 실수령액, 주휴수당, 퇴직금, 실업급여 계산을 AI 에이전트가 호출하는 무료 MCP 서버. 요율 출처 포함, 로컬 실행.",
+           content, "../", jsonld, '<div class="crumb"><a href="../">홈</a> › AI 에이전트</div>')
+    lines = [f"# {SITE['name']}", "", f"> {SITE['tagline']}. Korean payroll and labor calculators ({RATES['year']} rates, checked {RATES['checkedAt']}).", "",
+             "## Calculators"] + [f"- [{t['h1']}]({BASE}tools/{t['slug']}/): {t['description']}" for t in TOOLS] + [
+             "", "## For AI agents", f"- [MCP server]({BASE}mcp/): `{npx}` exposes these calculators as MCP tools with legal sources.", ""]
+    (DIST / "llms.txt").write_text("\n".join(lines), encoding="utf-8")
+
+
 def seo_files():
     today = datetime.date.today().isoformat()
-    urls = [("", "1.0")] + [(f"tools/{t['slug']}/", "0.8") for t in TOOLS] + [("about/", "0.3"), ("privacy/", "0.2")]
+    urls = [("", "1.0")] + [(f"tools/{t['slug']}/", "0.8") for t in TOOLS] + [("mcp/", "0.5"), ("about/", "0.3"), ("privacy/", "0.2")]
     sm = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     sm += [f"<url><loc>{BASE}{u}</loc><lastmod>{today}</lastmod><priority>{p}</priority></url>" for u, p in urls]
     sm.append("</urlset>")
@@ -166,6 +205,7 @@ def main():
         tool_page(t)
     home()
     static_pages()
+    mcp_page()
     seo_files()
     print(f"built {len(TOOLS)} tools -> {DIST}")
 

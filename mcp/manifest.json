@@ -1,0 +1,73 @@
+{
+  "manifest_version": "0.2",
+  "name": "gyesan-tools",
+  "display_name": "계산해봄 Korean payroll & labor calculators",
+  "version": "1.0.0",
+  "description": "Korean take-home pay, 주휴수당, 퇴직금, 실업급여, 만 나이, 건강보험 피부양자 calculators with official rate sources. Runs locally, no network.",
+  "long_description": "Same calculation code as the 계산해봄 website (https://legenddj123-maker.github.io/gyesan-tools/). Every statutory rate carries its legal source, status (enacted or government proposal) and effective date, and is re-checked weekly.",
+  "author": {
+    "name": "계산해봄",
+    "url": "https://legenddj123-maker.github.io/gyesan-tools/"
+  },
+  "homepage": "https://legenddj123-maker.github.io/gyesan-tools/mcp/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/legenddj123-maker/gyesan-tools"
+  },
+  "server": {
+    "type": "node",
+    "entry_point": "mcp/server.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/mcp/server.mjs"
+      ],
+      "env": {}
+    }
+  },
+  "tools": [
+    {
+      "name": "korea_net_salary",
+      "description": "Korean take-home pay (연봉 실수령액)"
+    },
+    {
+      "name": "korea_part_time_pay",
+      "description": "Korean part-time pay with weekly holiday allowance (주휴수당)"
+    },
+    {
+      "name": "korea_severance_pay",
+      "description": "Korean statutory severance pay (퇴직금)"
+    },
+    {
+      "name": "korea_unemployment_benefit",
+      "description": "Korean unemployment benefit (실업급여 구직급여)"
+    },
+    {
+      "name": "korea_age",
+      "description": "Korean ages (만 나이, 연 나이, 세는 나이)"
+    },
+    {
+      "name": "korea_health_insurance_dependent",
+      "description": "Korean health insurance dependent eligibility (건강보험 피부양자)"
+    },
+    {
+      "name": "korea_rates",
+      "description": "Current Korean statutory rates (요율·기준 금액)"
+    }
+  ],
+  "keywords": [
+    "korea",
+    "payroll",
+    "salary",
+    "tax",
+    "labor",
+    "severance",
+    "unemployment",
+    "minimum wage"
+  ],
+  "compatibility": {
+    "runtimes": {
+      "node": ">=18.0.0"
+    }
+  }
+}

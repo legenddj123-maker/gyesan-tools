@@ -6,3 +6,13 @@
 node --test          # 계산 로직 테스트
 python3 build.py     # dist/ 생성
 ```
+
+## AI 에이전트용 MCP 서버
+
+<!-- mcp-name: io.github.legenddj123-maker/gyesan-tools -->
+
+```
+claude mcp add gyesan -- npx -y github:legenddj123-maker/gyesan-tools
+```
+
+사이트와 같은 계산 모듈을 MCP 도구 7개로 공개한다(`mcp/server.mjs`, 의존성 없음, 로컬 실행). 안내: https://legenddj123-maker.github.io/gyesan-tools/mcp/

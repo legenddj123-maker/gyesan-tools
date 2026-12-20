@@ -1,0 +1,242 @@
+#!/usr/bin/env node
+// 계산해봄 MCP 서버: 사이트와 같은 계산 모듈(site/assets/js/calc)을 AI 에이전트가 호출하는 도구로 공개한다.
+// 외부 의존성 없음(stdio, 줄 단위 JSON-RPC 2.0). 입력값은 이 프로세스 안에서만 계산하고 어디에도 보내지 않는다.
+import { createInterface } from "node:readline";
+import { realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { RATES } from "../site/assets/js/calc/rates.js";
+import { netSalary } from "../site/assets/js/calc/salary.js";
+import { partTimePay } from "../site/assets/js/calc/parttime.js";
+import { severancePay } from "../site/assets/js/calc/severance.js";
+import { unemploymentBenefit } from "../site/assets/js/calc/unemployment.js";
+import { koreanAges } from "../site/assets/js/calc/age.js";
+import { checkDependent } from "../site/assets/js/calc/dependent.js";
+
+export const SERVER_INFO = { name: "gyesan-tools", title: "계산해봄 Korean payroll & labor calculators", version: "1.0.0" };
+const SITE = "https://legenddj123-maker.github.io/gyesan-tools/";
+const SUPPORTED = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+const DISCLAIMER = `Estimate for reference only, based on Korean law and rates for ${RATES.year} (rates last checked ${RATES.checkedAt}). Not legal or tax advice. Amounts are in KRW.`;
+
+const num = (d, extra = {}) => ({ type: "number", description: d, ...extra });
+const date = (d) => ({ type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: d });
+const src = (...keys) => Object.fromEntries(keys.map((k) => [k, { source: RATES[k].source, status: RATES[k].status, ...(RATES[k].effective ? { effective: RATES[k].effective } : {}) }]));
+
+function today() {
+  // 한국 날짜 기준
+  return new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+}
+
+export const TOOLS = [
+  {
+    name: "korea_net_salary",
+    title: "Korean take-home pay (연봉 실수령액)",
+    description: "Monthly take-home pay in South Korea from an annual gross salary: National Pension, health insurance, long-term care, employment insurance, withholding income tax (simplified withholding table formula) and local income tax. Uses this year's official Korean rates with sources.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        annualSalary: num("Annual gross salary in KRW, excluding severance (연봉, 세전)", { exclusiveMinimum: 0 }),
+        nonTaxableMonthly: num("Monthly non-taxable allowance in KRW, e.g. meal allowance up to 200,000 (월 비과세). Default 200000", { minimum: 0 }),
+        family: { type: "integer", minimum: 1, maximum: 11, description: "Number of dependents for withholding including the employee (부양가족 수, 본인 포함). Default 1" },
+        children: { type: "integer", minimum: 0, maximum: 10, description: "Children aged 8 to 20 (8~20세 자녀 수). Default 0" },
+        useProposedEmployment: { type: "boolean", description: "Apply the proposed (not yet enacted) 1.0% employment insurance rate instead of the current 0.9%. Default false" },
+      },
+      required: ["annualSalary"],
+    },
+    run: (a) => ({ result: netSalary(a), sources: src("pension", "health", "longTermCare", "employment", "incomeTax"), page: SITE + "tools/salary/" }),
+  },
+  {
+    name: "korea_part_time_pay",
+    title: "Korean part-time pay with weekly holiday allowance (주휴수당)",
+    description: "Weekly and monthly pay for an hourly worker in South Korea including the weekly paid holiday allowance (주휴수당, owed at 15+ contracted hours per week), and whether the hourly wage is below the legal minimum wage.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        hourly: num("Hourly wage in KRW (시급)", { exclusiveMinimum: 0 }),
+        weeklyHours: num("Contracted working hours per week (주 소정근로시간)", { minimum: 0, maximum: 52 }),
+      },
+      required: ["hourly", "weeklyHours"],
+    },
+    run: (a) => ({ result: partTimePay({ hourly: a.hourly, weeklyHours: a.weeklyHours }), sources: src("minimumWage"), page: SITE + "tools/weekly-holiday-pay/" }),
+  },
+  {
+    name: "korea_severance_pay",
+    title: "Korean statutory severance pay (퇴직금)",
+    description: "Statutory severance pay in South Korea: average daily wage of the last 3 months x 30 days x (service days / 365). Eligible from 1 year of service. Average wage is replaced by ordinary wage when lower.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        startDate: date("Employment start date YYYY-MM-DD (입사일)"),
+        endDate: date("Separation date YYYY-MM-DD: the day after the last working day (퇴사일 = 마지막 근무일 다음 날)"),
+        last3MonthsWages: num("Total wages paid for the 3 calendar months before separation, KRW (퇴사 전 3개월 임금 총액)", { minimum: 0 }),
+        annualBonus: num("Bonuses paid in the last 12 months, KRW (연간 상여금). Default 0", { minimum: 0 }),
+        annualLeavePay: num("Annual leave allowance paid in the last 12 months, KRW (연차수당). Default 0", { minimum: 0 }),
+        dailyOrdinaryWage: num("Daily ordinary wage, KRW, optional (1일 통상임금)", { minimum: 0 }),
+      },
+      required: ["startDate", "endDate", "last3MonthsWages"],
+    },
+    run: (a) => {
+      if (a.endDate <= a.startDate) throw new Error("endDate must be after startDate");
+      return { result: severancePay(a), sources: src("severance"), page: SITE + "tools/severance/" };
+    },
+  },
+  {
+    name: "korea_unemployment_benefit",
+    title: "Korean unemployment benefit (실업급여 구직급여)",
+    description: "Korean job-seeker's allowance: daily amount (60% of average daily wage, bounded by the legal cap and the minimum-wage-linked floor), number of benefit days by insured period and age, and total.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        avgDailyWage: num("Average daily wage over the 3 months before leaving, KRW (1일 평균임금)", { minimum: 0 }),
+        insuredYears: num("Employment insurance coverage period in years (고용보험 가입 기간)", { minimum: 0 }),
+        dailyHours: num("Contracted hours per day, 4 to 8 counted (1일 소정근로시간). Default 8", { minimum: 0, maximum: 24 }),
+        age50OrDisabled: { type: "boolean", description: "Aged 50+ or disabled on the separation date. Default false" },
+      },
+      required: ["avgDailyWage", "insuredYears"],
+    },
+    run: (a) => ({ result: unemploymentBenefit(a), sources: src("unemployment", "minimumWage"), page: SITE + "tools/unemployment/" }),
+  },
+  {
+    name: "korea_age",
+    title: "Korean ages (만 나이, 연 나이, 세는 나이)",
+    description: "International age (만 나이, the legal standard in Korea since 2023-06-28), year age (연 나이, used by some laws such as military service), traditional counting age (세는 나이), and days to next birthday.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        birthDate: date("Birth date YYYY-MM-DD"),
+        asOf: date("Reference date YYYY-MM-DD. Default: today in Korea"),
+      },
+      required: ["birthDate"],
+    },
+    run: (a) => {
+      const asOf = a.asOf || today();
+      if (asOf < a.birthDate) throw new Error("asOf must not be before birthDate");
+      return { result: { asOf, ...koreanAges(a.birthDate, asOf) }, sources: src("age"), page: SITE + "tools/age/" };
+    },
+  },
+  {
+    name: "korea_health_insurance_dependent",
+    title: "Korean health insurance dependent eligibility (건강보험 피부양자)",
+    description: "Checks the income and property requirements for being registered as a dependent (피부양자) on a family member's Korean National Health Insurance. The support requirement is not checked.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        relation: { type: "string", enum: ["spouse", "parent", "child", "sibling"], description: "Relation to the insured employee" },
+        siblingException: { type: "boolean", description: "For siblings: under 30, 65 or older, or disabled. Default false" },
+        income: {
+          type: "object",
+          description: "Annual income in KRW by type",
+          properties: {
+            earned: num("Employment income (근로소득)", { minimum: 0 }),
+            pension: num("Public pension income (공적연금)", { minimum: 0 }),
+            financial: num("Interest and dividends (이자·배당)", { minimum: 0 }),
+            other: num("Other income (기타소득)", { minimum: 0 }),
+            business: num("Business income (사업소득)", { minimum: 0 }),
+            hasBusinessRegistration: { type: "boolean", description: "Has a business registration" },
+            hasHousingRental: { type: "boolean", description: "Has housing rental income" },
+          },
+        },
+        propertyTaxBase: num("Total property tax base in KRW (재산세 과세표준 합계)", { minimum: 0 }),
+      },
+      required: ["relation", "propertyTaxBase"],
+    },
+    run: (a) => ({ result: checkDependent({ ...a, income: a.income || {} }), sources: src("dependent"), page: SITE + "tools/health-insurance-dependent/" }),
+  },
+  {
+    name: "korea_rates",
+    title: "Current Korean statutory rates (요율·기준 금액)",
+    description: "Returns the Korean statutory rates and amounts these tools use (minimum wage, social insurance rates, income tax brackets, unemployment benefit cap and floor, health insurance dependent thresholds), each with its legal source, status (enacted or government proposal) and effective date.",
+    inputSchema: { type: "object", properties: {} },
+    run: () => ({ result: JSON.parse(JSON.stringify(RATES, (k, v) => (v === Infinity ? "Infinity" : v))) }),
+  },
+];
+
+// 스키마의 required, type, minimum/maximum, enum, pattern만 가볍게 검사한다.
+function validate(schema, value, path = "arguments") {
+  if (schema.type === "object") {
+    if (value === undefined) value = {};
+    if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error(`${path} must be an object`);
+    for (const k of schema.required || []) if (value[k] === undefined) throw new Error(`${path}.${k} is required`);
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (!schema.properties?.[k]) continue; // 모르는 키는 버린다
+      out[k] = validate(schema.properties[k], v, `${path}.${k}`);
+    }
+    return out;
+  }
+  if (schema.type === "number" || schema.type === "integer") {
+    if (typeof value !== "number" || !Number.isFinite(value)) throw new Error(`${path} must be a number`);
+    if (schema.type === "integer" && !Number.isInteger(value)) throw new Error(`${path} must be an integer`);
+    if (schema.minimum !== undefined && value < schema.minimum) throw new Error(`${path} must be >= ${schema.minimum}`);
+    if (schema.exclusiveMinimum !== undefined && value <= schema.exclusiveMinimum) throw new Error(`${path} must be > ${schema.exclusiveMinimum}`);
+    if (schema.maximum !== undefined && value > schema.maximum) throw new Error(`${path} must be <= ${schema.maximum}`);
+  }
+  if (schema.type === "boolean" && typeof value !== "boolean") throw new Error(`${path} must be a boolean`);
+  if (schema.type === "string") {
+    if (typeof value !== "string") throw new Error(`${path} must be a string`);
+    if (schema.enum && !schema.enum.includes(value)) throw new Error(`${path} must be one of ${schema.enum.join(", ")}`);
+    if (schema.pattern && !new RegExp(schema.pattern).test(value)) throw new Error(`${path} must match ${schema.pattern}`);
+    if (schema.pattern?.includes("\\d{4}-")) {
+      const [y, m, d] = value.split("-").map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) throw new Error(`${path} is not a valid date`);
+    }
+  }
+  return value;
+}
+
+export function callTool(name, args) {
+  const tool = TOOLS.find((t) => t.name === name);
+  if (!tool) return null;
+  try {
+    const out = tool.run(validate(tool.inputSchema, args));
+    const body = { ...out, rateYear: RATES.year, ratesCheckedAt: RATES.checkedAt, disclaimer: DISCLAIMER };
+    return { content: [{ type: "text", text: JSON.stringify(body, null, 1) }], structuredContent: body };
+  } catch (e) {
+    return { content: [{ type: "text", text: `Invalid input: ${e.message}` }], isError: true };
+  }
+}
+
+export function handle(msg) {
+  const { id, method, params } = msg;
+  const reply = (result) => ({ jsonrpc: "2.0", id, result });
+  const fail = (code, message) => ({ jsonrpc: "2.0", id, error: { code, message } });
+  if (id === undefined || id === null) return null; // 알림(notifications/*)에는 답하지 않는다
+  switch (method) {
+    case "initialize": {
+      const asked = params?.protocolVersion;
+      return reply({
+        protocolVersion: SUPPORTED.includes(asked) ? asked : SUPPORTED[0],
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: SERVER_INFO,
+        instructions: `Korean payroll and labor calculators from ${SITE} . All calculations run locally; inputs are never sent anywhere. ${DISCLAIMER}`,
+      });
+    }
+    case "ping":
+      return reply({});
+    case "tools/list":
+      return reply({ tools: TOOLS.map(({ run, ...t }) => t) });
+    case "tools/call": {
+      const r = callTool(params?.name, params?.arguments);
+      return r ? reply(r) : fail(-32602, `Unknown tool: ${params?.name}`);
+    }
+    default:
+      return fail(-32601, `Method not found: ${method}`);
+  }
+}
+
+function main() {
+  const rl = createInterface({ input: process.stdin });
+  rl.on("line", (line) => {
+    if (!line.trim()) return;
+    let msg;
+    try { msg = JSON.parse(line); } catch { process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }) + "\n"); return; }
+    const msgs = Array.isArray(msg) ? msg : [msg];
+    const out = msgs.map(handle).filter(Boolean);
+    if (out.length) process.stdout.write(JSON.stringify(Array.isArray(msg) ? out : out[0]) + "\n");
+  });
+}
+
+function isMain() {
+  try { return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)); } catch { return false; }
+}
+if (isMain()) main();
