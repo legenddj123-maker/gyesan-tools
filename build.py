@@ -32,6 +32,48 @@ def esc(s):
     return html.escape(s, quote=True)
 
 
+# 상단 메뉴 탭 순서와 설명. tools.json 의 category 가 여기 없으면 맨 뒤에 자동으로 탭이 생긴다.
+CATEGORIES = [
+    ("월급·세금", "salary-tax", "연봉 실수령액, 4대보험, 연말정산처럼 월급에서 빠지고 돌아오는 돈"),
+    ("알바·근로", "work", "시급, 주휴수당, 연차처럼 일한 만큼 받을 돈"),
+    ("퇴직·실업", "retire", "퇴직금과 실업급여, 회사를 나올 때 받을 돈"),
+    ("생활·가족", "life", "육아휴직 급여, 나이 계산처럼 생활 속 기준"),
+]
+
+
+def categories():
+    """[(이름, 앵커 id, 설명, [도구...])] 를 메뉴 순서대로 돌려준다."""
+    known = {name: (cid, desc) for name, cid, desc in CATEGORIES}
+    groups = {}
+    for t in TOOLS:
+        groups.setdefault(t["category"], []).append(t)
+    order = [n for n, _, _ in CATEGORIES if n in groups] + [n for n in groups if n not in known]
+    out = []
+    for i, n in enumerate(order):
+        cid, desc = known.get(n, (f"cat{i + 1}", f"{n} 관련 계산기"))
+        out.append((n, cid, desc, groups[n]))
+    return out
+
+
+def short_name(t):
+    """메뉴용 짧은 이름: '2027년 연봉 실수령액 계산기' -> '연봉 실수령액 계산기'."""
+    if t.get("menu"):
+        return t["menu"]
+    n = re.sub(r"^20\d\d년( 귀속)? ", "", t["h1"])
+    n = re.sub(r"\s*\([^)]*\)", "", n.split(":")[0]).strip()
+    return n
+
+
+def nav_html(root):
+    items = []
+    for name, cid, desc, ts in categories():
+        links = "".join(f'<li><a href="{root}tools/{t["slug"]}/"><strong>{esc(short_name(t))}</strong>'
+                        f'<span>{esc(t["card"])}</span></a></li>' for t in ts)
+        items.append(f'<li class="nav-item"><a class="nav-tab" href="{root}#{cid}" aria-haspopup="true">{esc(name)}</a>'
+                     f'<div class="nav-panel"><p class="nav-desc">{esc(desc)}</p><ul>{links}</ul></div></li>')
+    return "".join(items)
+
+
 def ad_slot():
     if not SITE.get("adsense_client"):
         return ""
@@ -58,7 +100,7 @@ def render(path, title, description, content, root, jsonld=None, crumb=""):
         "title": esc(title), "description": esc(description), "canonical": BASE + path,
         "site_name": esc(SITE["name"]), "tagline": esc(SITE["tagline"]), "root": root,
         "version": VERSION, "verification": verification, "adsense_head": adsense_head,
-        "jsonld": ld, "breadcrumb": crumb, "content": content.replace("<!--AD-->", ad_slot()),
+        "jsonld": ld, "breadcrumb": crumb, "nav": nav_html(root), "content": content.replace("<!--AD-->", ad_slot()),
         "checked_at": RATES["checkedAt"], "year": str(datetime.date.today().year),
     }
     out = LAYOUT
@@ -105,18 +147,30 @@ def tool_page(t):
 
 
 def home():
-    cats = {}
-    for t in TOOLS:
-        cats.setdefault(t["category"], []).append(t)
-    parts = [f'<h1>{esc(SITE["tagline"])}</h1><p class="lead">2027년 바뀐 최저임금·4대보험 요율을 반영한 계산기 모음이에요. 가입 없이, 입력값은 내 브라우저에서만 계산돼요.</p>']
-    for c, ts in cats.items():
-        lis = "".join(f'<li><a href="tools/{t["slug"]}/"><strong>{esc(t["h1"])}</strong><span>{esc(t["card"])}</span></a></li>' for t in ts)
-        parts.append(f'<h2>{esc(c)}</h2><ul class="tool-list">{lis}</ul>')
-    parts.append("<!--AD-->")
     mw = RATES["minimumWage"]["hourly"]
-    parts.append(f'<h2>2027년 달라지는 숫자</h2><ul><li>최저시급 {mw:,}원, 주 40시간 월 {mw*209:,}원</li>'
-                 '<li>국민연금 보험료율 10% (근로자 5%)</li><li>건강보험료율 7.19% 동결, 장기요양 건강보험료의 13.90%</li>'
-                 '<li>고용보험 근로자 0.9% (1.0% 인상은 정부안)</li></ul>')
+    popular = next((t for t in TOOLS if t["slug"] == "salary"), TOOLS[0])
+    parts = [
+        '<section class="hero"><div class="hero-text">'
+        f'<h1>{esc(SITE["tagline"])}</h1>'
+        '<p class="lead">월급, 4대보험, 퇴직금, 실업급여까지. 2027년 바뀐 요율로 30초 만에 계산해요. '
+        '가입 없이, 입력값은 내 브라우저에서만 계산돼요.</p>'
+        f'<p class="hero-cta"><a class="btn" href="tools/{popular["slug"]}/">{esc(short_name(popular))} 바로 가기</a>'
+        '<a class="btn ghost" href="#all">전체 계산기 보기</a></p></div>'
+        '<img class="hero-img" src="assets/img/hero.svg" width="420" height="320" '
+        'alt="계산기와 동전, 급여명세서가 놓인 책상 일러스트"></section>',
+        '<div id="all"></div>',
+    ]
+    for name, cid, desc, ts in categories():
+        lis = "".join(f'<li><a href="tools/{t["slug"]}/"><strong>{esc(short_name(t))}</strong>'
+                      f'<span>{esc(t["card"])}</span></a></li>' for t in ts)
+        parts.append(f'<section class="cat" id="{cid}"><h2>{esc(name)}</h2><p class="cat-desc">{esc(desc)}</p>'
+                     f'<ul class="tool-list">{lis}</ul></section>')
+    parts.append("<!--AD-->")
+    parts.append(f'<section class="numbers"><h2>2027년 달라지는 숫자</h2><ul>'
+                 f'<li><b>{mw:,}원</b><span>최저시급 (주 40시간 월 {mw*209:,}원)</span></li>'
+                 '<li><b>10%</b><span>국민연금 보험료율 (근로자 5%)</span></li>'
+                 '<li><b>7.19%</b><span>건강보험료율 동결, 장기요양은 건강보험료의 13.90%</span></li>'
+                 '<li><b>0.9%</b><span>고용보험 근로자 (1.0% 인상은 정부안)</span></li></ul></section>')
     jsonld = [{"@context": "https://schema.org", "@type": "WebSite", "name": SITE["name"], "url": BASE, "inLanguage": "ko"}]
     render("", f'{SITE["name"]} - {SITE["tagline"]}', "2027년 최저임금 10,700원, 국민연금 10% 등 바뀐 요율을 반영한 연봉 실수령액, 연말정산 환급, 4대보험, 연차, 육아휴직, 퇴직금, 실업급여 계산기 모음.", "\n".join(parts), "", jsonld)
 

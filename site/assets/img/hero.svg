@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 320" role="img" aria-label="계산기와 동전, 급여명세서 일러스트">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e8f2ff"/><stop offset="1" stop-color="#f3f8ff"/></linearGradient>
+    <linearGradient id="calc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#1f6feb"/></linearGradient>
+    <linearGradient id="coin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd76a"/><stop offset="1" stop-color="#f5b731"/></linearGradient>
+  </defs>
+  <!-- 배경 -->
+  <path d="M60 70C100 18 210 8 290 30s120 90 102 160-90 112-190 108S36 270 26 200 20 122 60 70z" fill="url(#bg)"/>
+  <circle cx="352" cy="58" r="10" fill="#cfe3ff"/>
+  <circle cx="48" cy="248" r="7" fill="#cfe3ff"/>
+  <circle cx="372" cy="250" r="5" fill="#ffd76a"/>
+
+  <!-- 급여명세서 -->
+  <g transform="rotate(-8 120 150)">
+    <rect x="58" y="70" width="128" height="164" rx="12" fill="#fff" stroke="#dbe5f1" stroke-width="2"/>
+    <rect x="76" y="90" width="58" height="9" rx="4.5" fill="#1f6feb"/>
+    <rect x="76" y="114" width="92" height="6" rx="3" fill="#e3e9f1"/>
+    <rect x="76" y="130" width="70" height="6" rx="3" fill="#e3e9f1"/>
+    <rect x="76" y="146" width="84" height="6" rx="3" fill="#e3e9f1"/>
+    <rect x="76" y="162" width="60" height="6" rx="3" fill="#e3e9f1"/>
+    <line x1="76" y1="184" x2="168" y2="184" stroke="#e3e9f1" stroke-width="2" stroke-dasharray="4 4"/>
+    <rect x="76" y="198" width="40" height="8" rx="4" fill="#9fb3c8"/>
+    <rect x="128" y="196" width="40" height="12" rx="6" fill="#34c38f"/>
+  </g>
+
+  <!-- 계산기 -->
+  <g>
+    <rect x="178" y="58" width="134" height="200" rx="20" fill="#174ea6" opacity=".18" transform="translate(6 8)"/>
+    <rect x="178" y="58" width="134" height="200" rx="20" fill="url(#calc)"/>
+    <rect x="194" y="76" width="102" height="44" rx="10" fill="#eaf3ff"/>
+    <rect x="230" y="92" width="52" height="12" rx="6" fill="#1f6feb"/>
+    <circle cx="211" cy="98" r="7" fill="#9cc2ff"/>
+    <g fill="#fff" fill-opacity=".9">
+      <rect x="194" y="134" width="28" height="22" rx="7"/><rect x="231" y="134" width="28" height="22" rx="7"/>
+      <rect x="194" y="164" width="28" height="22" rx="7"/><rect x="231" y="164" width="28" height="22" rx="7"/>
+      <rect x="194" y="194" width="28" height="22" rx="7"/><rect x="231" y="194" width="28" height="22" rx="7"/>
+      <rect x="194" y="224" width="65" height="20" rx="7"/>
+    </g>
+    <rect x="268" y="134" width="28" height="52" rx="7" fill="#ffd76a"/>
+    <rect x="268" y="194" width="28" height="50" rx="7" fill="#34c38f"/>
+    <g stroke="#1f6feb" stroke-width="3" stroke-linecap="round">
+      <path d="M282 152v16M274 160h16"/>
+      <path d="M275 214h14M275 222h14"/>
+    </g>
+  </g>
+
+  <!-- 동전 -->
+  <g>
+    <ellipse cx="338" cy="262" rx="34" ry="10" fill="#174ea6" opacity=".12"/>
+    <rect x="306" y="232" width="64" height="12" rx="6" fill="#e9a21f"/>
+    <rect x="306" y="220" width="64" height="14" rx="7" fill="url(#coin)"/>
+    <rect x="306" y="244" width="64" height="12" rx="6" fill="url(#coin)"/>
+    <rect x="310" y="208" width="64" height="14" rx="7" fill="url(#coin)"/>
+    <circle cx="352" cy="170" r="26" fill="url(#coin)"/>
+    <circle cx="352" cy="170" r="19" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2.5"/>
+    <path d="M341 160l5 20 6-14 6 14 5-20M338 169h28" fill="none" stroke="#b87a00" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- 달력 -->
+  <g transform="rotate(6 92 262)">
+    <rect x="64" y="236" width="58" height="54" rx="9" fill="#fff" stroke="#dbe5f1" stroke-width="2"/>
+    <rect x="64" y="236" width="58" height="15" rx="7" fill="#ff7a7a"/>
+    <g fill="#c9d6e5"><circle cx="78" cy="263" r="3"/><circle cx="93" cy="263" r="3"/><circle cx="108" cy="263" r="3"/><circle cx="78" cy="277" r="3"/><circle cx="108" cy="277" r="3"/></g>
+    <circle cx="93" cy="277" r="5" fill="#1f6feb"/>
+  </g>
+
+  <!-- 상승 화살표 -->
+  <path d="M322 108l22-26 14 12 22-30" fill="none" stroke="#34c38f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M368 62h14v14" fill="none" stroke="#34c38f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

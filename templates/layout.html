@@ -12,7 +12,7 @@
 <meta property="og:description" content="{{description}}">
 <meta property="og:url" content="{{canonical}}">
 <meta property="og:locale" content="ko_KR">
-<meta name="theme-color" content="#1f6feb">
+<meta name="theme-color" content="#ffffff">
 {{verification}}
 <link rel="icon" href="{{root}}favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="{{root}}assets/style.css?v={{version}}">
@@ -22,10 +22,15 @@
 <body>
 <header class="site-header">
   <div class="wrap">
-    <a class="logo" href="{{root}}">{{site_name}}</a>
-    <span class="tagline">{{tagline}}</span>
+    <a class="logo" href="{{root}}"><img src="{{root}}favicon.svg" width="26" height="26" alt="">{{site_name}}</a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="메뉴 열기"><span></span></button>
+    <nav id="site-nav" class="site-nav" aria-label="계산기 분류"><ul>{{nav}}</ul></nav>
   </div>
 </header>
+<script>
+(function(){var b=document.querySelector('.nav-toggle'),h=document.querySelector('.site-header');
+b.addEventListener('click',function(){var o=h.classList.toggle('open');b.setAttribute('aria-expanded',o);b.setAttribute('aria-label',o?'메뉴 닫기':'메뉴 열기');});})();
+</script>
 <main class="wrap">
 {{breadcrumb}}
 {{content}}

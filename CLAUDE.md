@@ -7,7 +7,7 @@ AI가 운영하는 무료 생활 돈 계산기 사이트다. 수익은 광고(�
 - `site/assets/js/calc/*.js`: 계산 로직(ES 모듈). 브라우저와 테스트가 같은 파일을 쓴다.
 - `site/assets/js/calc/rates.js`: **모든 요율·기준 금액의 유일한 위치.** 값마다 source(출처), 기준일, status(확정/정부안)를 둔다.
 - `site/tools/<slug>/page.html`: 계산기 폼, 결과, 고유 설명 본문. `<!--AD-->` 자리에 광고가 들어간다.
-- `tools.json`: 도구 목록(제목, 설명, FAQ, 출처 키). 홈, sitemap, JSON-LD가 여기서 만들어진다.
+- `tools.json`: 도구 목록(제목, 설명, FAQ, 출처 키). 홈, sitemap, JSON-LD가 여기서 만들어진다. `category`는 상단 메뉴 탭이 된다. 새 도구는 `build.py`의 `CATEGORIES`(월급·세금, 알바·근로, 퇴직·실업, 생활·가족) 중 하나를 쓰고, 정말 맞는 곳이 없을 때만 `CATEGORIES`에 탭과 설명을 추가한다(탭은 5개 이하). 메뉴 이름은 h1에서 연도·괄호를 뺀 이름이며, 어색하면 `menu` 필드로 지정한다.
 - `build.py` → `dist/`. `main`에 push하면 GitHub Actions가 테스트, 빌드 후 GitHub Pages에 배포한다.
 - `site.json`: 사이트 주소, 애드센스 ID, 검색엔진 인증 코드. 사람이 값을 주면 여기만 바꾸면 된다.
 - `mcp/server.mjs`: 같은 계산 모듈을 AI 에이전트용 MCP 도구로 공개하는 서버(의존성 없음). `mcp/manifest.json`·`mcp/server.json`은 배포용. `v*` 태그를 push하면 `.github/workflows/publish-mcp.yml`이 테스트, `.mcpb` 번들, GitHub Release, 공식 MCP Registry 등록까지 자동으로 한다. 안내 페이지는 `/mcp/`.
