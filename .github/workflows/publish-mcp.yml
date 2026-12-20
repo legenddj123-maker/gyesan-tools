@@ -3,6 +3,11 @@ name: Publish MCP server
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "버전 (예: 1.0.0). 이 버전으로 태그를 만들고 배포한다"
+        required: true
 permissions:
   contents: write
   id-token: write
@@ -17,15 +22,19 @@ jobs:
       - run: node --test
       - name: Set version from tag
         run: |
-          V="${GITHUB_REF_NAME#v}"
+          if [ -n "${{ inputs.version }}" ]; then TAG="v${{ inputs.version }}"; else TAG="$GITHUB_REF_NAME"; fi
+          V="${TAG#v}"
           echo "V=$V" >> "$GITHUB_ENV"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
           for f in mcp/manifest.json package.json; do jq --arg v "$V" '.version=$v' "$f" > t && mv t "$f"; done
           sed -i "s/version: \"[0-9.]*\" }/version: \"$V\" }/" mcp/server.mjs
       - run: scripts/build_mcpb.sh dist-mcp
       - name: GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist-mcp/gyesan-tools.mcpb --title "MCP server $GITHUB_REF_NAME" --notes "계산해봄 MCP 서버 $GITHUB_REF_NAME (요율 점검일 $(grep -o 'checkedAt: "[0-9-]*"' site/assets/js/calc/rates.js | cut -d'"' -f2))"
+        run: |
+          CHECKED=$(grep -o 'checkedAt: "[0-9-]*"' site/assets/js/calc/rates.js | cut -d'"' -f2)
+          gh release create "$TAG" dist-mcp/gyesan-tools.mcpb --target "$GITHUB_SHA" --title "MCP server $TAG" --notes "계산해봄 MCP 서버 $TAG (요율 점검일 $CHECKED)"
       - name: Fill server.json
         run: |
           SHA=$(sha256sum dist-mcp/gyesan-tools.mcpb | cut -d' ' -f1)

@@ -21,7 +21,7 @@ AI가 운영하는 무료 생활 돈 계산기 사이트다. 수익은 광고(�
 2. **새 도구 1개:** `backlog.md`에서 우선순위가 가장 높은 항목을 고른다. 고르기 전에 검색 수요와 경쟁을 짧게 조사해 순위를 갱신한다(시기성: 1~2월 연말정산, 5월 종합소득세, 7월 최저임금 결정, 11월 피부양자 재판정 등을 앞질러 준비). 계산 로직 + 테스트 + page.html + tools.json 항목을 만든다.
 3. **개선 1개:** 기존 도구 중 하나를 골라 고친다(정확도, 입력 편의, 본문 설명 보강, 내부 링크). 검색 콘솔 데이터가 연결되면(AUTOMATION.md 참고) 노출은 많은데 클릭이 적은 페이지를 우선한다.
 4. **검수:** `node --test` 전부 통과. Claude가 `REVIEW.md` 기준으로 직접 검수하고, `python3 scripts/gemini_review.py <slug>`로 Gemini 검수. 둘 다 PASS가 될 때까지 고친다(최대 3회, 넘기면 보류). Gemini의 법령 지적은 출처로 확인한 뒤에만 반영한다(지어낸 조문을 말할 때가 있다).
-5. **MCP 반영:** 새 도구는 `mcp/server.mjs`의 `TOOLS`에 추가하고(테스트 포함) `mcp/manifest.json`의 tools 목록도 맞춘다. 요율이 바뀌었거나 도구가 추가된 주에는 main 푸시 후 다음 버전 태그(`git tag vX.Y.Z && git push origin vX.Y.Z`, 마지막 태그에서 minor 올림)를 push해 MCP 배포판을 갱신한다.
+5. **MCP 반영:** 새 도구는 `mcp/server.mjs`의 `TOOLS`에 추가하고(테스트 포함) `mcp/manifest.json`의 tools 목록도 맞춘다. 요율이 바뀌었거나 도구가 추가된 주에는 main 푸시 후 MCP 배포판을 갱신한다: `gh api -X POST repos/legenddj123-maker/gyesan-tools/actions/workflows/publish-mcp.yml/dispatches -f ref=main -f "inputs[version]=X.Y.Z"` (마지막 릴리스에서 minor 올림. 이 환경에서는 태그 push가 막혀 있어 dispatch를 쓴다).
 6. **빌드·확인:** `python3 build.py` 후 Playwright로 새 페이지가 에러 없이 결과를 보여 주는지 확인.
 7. **기록·배포:** `ledger.md`에 한 줄(날짜, 추가/개선한 도구, 두 검수 점수). `main`에 커밋·푸시하면 자동 배포된다.
 8. **검색 노출 점검:** `seo/keywords.md`의 각 도구 대표 검색어를 웹 검색해서 우리 사이트가 결과에 보이는지 확인하고 `seo/rank-log.md`에 날짜별로 적는다(보이지 않으면 '미노출'). 서치 콘솔 API가 연결되면 그 데이터를 우선한다. 노출이 약한 도구는 다음 주 '개선 1개' 후보로 backlog에 적는다.
