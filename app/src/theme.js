@@ -1,0 +1,1 @@
+export const C = { accent: "#1f6feb", accentSoft: "#ddf4ff", text: "#1f2328", muted: "#59636e", line: "#d1d9e0", soft: "#f5f7fa", good: "#1a7f37", bad: "#cf222e", warn: "#9a6700", warnSoft: "#fff8c5", white: "#fff" };
