@@ -1,0 +1,36 @@
+# 계산해봄 앱: 테스트 → Expo 클라우드 빌드 → 스토어 제출. 사람 손 없이 dispatch 한 번으로 끝난다.
+# 필요한 저장소 Secrets(최초 1회 사람이 등록): EXPO_TOKEN, GOOGLE_PLAY_SA_JSON(구글 플레이 서비스 계정 키 JSON 전체).
+# iOS 제출 키(App Store Connect API 키)는 Expo 대시보드의 앱 credentials에 1회 등록하고, ascAppId는 app/eas.json에 넣는다.
+name: App release
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: "android | ios | all"
+        default: all
+      submit:
+        description: "빌드 후 스토어에 제출"
+        type: boolean
+        default: true
+concurrency: app-release
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with: { node-version: 24, cache: npm, cache-dependency-path: app/package-lock.json }
+      - run: npm ci
+      - name: 계산 모듈이 사이트와 같은지 확인
+        run: npm run check
+      - name: 웹으로 묶어서 번들 오류 확인
+        run: npx expo export --platform web
+      - uses: expo/expo-github-action@v8
+        with: { eas-version: latest, token: "${{ secrets.EXPO_TOKEN }}" }
+      - name: 구글 플레이 서비스 계정 키 쓰기
+        if: inputs.platform != 'ios'
+        env: { SA: "${{ secrets.GOOGLE_PLAY_SA_JSON }}" }
+        run: printf '%s' "$SA" > google-play-service-account.json
+      - name: 빌드(와 제출)
+        run: eas build --platform ${{ inputs.platform }} --profile production --non-interactive ${{ inputs.submit && '--auto-submit' || '' }}
