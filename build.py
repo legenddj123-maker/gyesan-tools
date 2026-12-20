@@ -5,7 +5,7 @@ site/ 의 정적 파일을 dist/ 로 복사하고, tools.json 과 templates/layo
 각 계산기 페이지, 홈, 소개, 개인정보처리방침, sitemap.xml, robots.txt, ads.txt 를 만든다.
 사용법: python3 build.py
 """
-import datetime, html, json, pathlib, re, shutil, subprocess
+import datetime, hashlib, html, json, pathlib, re, shutil, subprocess
 
 ROOT = pathlib.Path(__file__).resolve().parent
 SITE = json.loads((ROOT / "site.json").read_text(encoding="utf-8"))
@@ -25,7 +25,8 @@ def rates():
 
 
 RATES = rates()
-VERSION = datetime.date.today().strftime("%Y%m%d")
+# CSS 내용이 바뀌면 주소도 바뀌게(같은 날 두 번 배포해도 브라우저가 옛 CSS를 쓰지 않도록)
+VERSION = hashlib.sha1((ROOT / "site" / "assets" / "style.css").read_bytes()).hexdigest()[:10]
 
 
 def esc(s):
