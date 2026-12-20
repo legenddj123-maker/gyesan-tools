@@ -221,14 +221,14 @@ def mcp_page():
         f'<p>소스: <a href="https://github.com/{REPO}">github.com/{REPO}</a></p>'
         '<p>계산 없이 요율 숫자만 필요하면 <a href="../api/">요율 데이터 JSON API</a>를 쓰세요.</p>'
         '<h2>English</h2><p>Free, zero-dependency MCP server exposing Korean payroll and labor calculators: take-home pay with social insurance and withholding tax, '
-        '4대보험 employee/employer shares, year-end tax settlement refund (연말정산), annual leave (연차), parental leave benefit (육아휴직), weekly holiday allowance (주휴수당), statutory severance (퇴직금), unemployment benefit (구직급여), Korean ages, and National Health Insurance dependent eligibility. '
+        '4대보험 employee/employer shares, year-end tax settlement refund (연말정산), freelancer 3.3% income tax refund (프리랜서 종합소득세), annual leave (연차), parental leave benefit (육아휴직), weekly holiday allowance (주휴수당), statutory severance (퇴직금), unemployment benefit (구직급여), Korean ages, and National Health Insurance dependent eligibility. '
         'Every statutory rate is returned with its legal source and status. Runs locally; inputs never leave the machine. Results are estimates, not legal or tax advice.</p>'
     )
     jsonld = [{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": manifest["display_name"], "url": BASE + "mcp/",
                "applicationCategory": "DeveloperApplication", "operatingSystem": "All", "softwareVersion": manifest["version"],
                "offers": {"@type": "Offer", "price": "0", "priceCurrency": "KRW"}, "description": manifest["description"]}]
     render("mcp/", f'AI 에이전트용 한국 급여·노무·세금 계산 MCP 서버 | {SITE["name"]}',
-           "연봉 실수령액, 4대보험, 연말정산, 연차, 육아휴직, 퇴직금, 실업급여 계산을 AI 에이전트가 호출하는 무료 MCP 서버. 요율 출처 포함, 로컬 실행.",
+           "연봉 실수령액, 4대보험, 연말정산, 프리랜서 3.3% 환급, 연차, 육아휴직, 퇴직금, 실업급여 계산을 AI 에이전트가 호출하는 무료 MCP 서버. 요율 출처 포함, 로컬 실행.",
            content, "../", jsonld, '<div class="crumb"><a href="../">홈</a> › AI 에이전트</div>')
     lines = [f"# {SITE['name']}", "", f"> {SITE['tagline']}. Korean payroll and labor calculators ({RATES['year']} rates, checked {RATES['checkedAt']}).", "",
              "## Calculators"] + [f"- [{t['h1']}]({BASE}tools/{t['slug']}/): {t['description']}" for t in TOOLS] + [
@@ -241,7 +241,7 @@ RATE_LABELS = {
     "minimumWage": "최저임금", "pension": "국민연금 보험료율·기준소득월액 상하한", "health": "건강보험료율",
     "longTermCare": "장기요양보험료율", "employment": "고용보험(실업급여) 요율", "incomeTax": "종합소득세 기본세율·자녀 간이세액 공제",
     "unemployment": "구직급여 상한·하한", "employerInsurance": "사업주 부담 고용안정·산재보험료율", "annualLeave": "연차 유급휴가 일수",
-    "parentalLeave": "육아휴직 급여 지급률·상한·하한", "yearEnd": "연말정산 공제·세액공제 한도", "severance": "퇴직금 산정 기준",
+    "parentalLeave": "육아휴직 급여 지급률·상한·하한", "yearEnd": "연말정산 공제·세액공제 한도", "freelancer": "프리랜서 단순경비율·종합소득세 환급 기준", "severance": "퇴직금 산정 기준",
     "age": "만 나이 기준", "dependent": "건강보험 피부양자 소득·재산 요건",
 }
 

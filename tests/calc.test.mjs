@@ -244,3 +244,60 @@ test("신용카드 공제 총급여 7천만 원 경계와 초과 구간 추가�
   // 추가한도는 전통시장·대중교통 공제액을 넘지 못한다
   assert.equal(cardDeduction(40000000, { debit: 40000000, marketTransit: 1000000 }).deduction, 3000000 + 400000);
 });
+
+import { freelancerRefund, expenseRate } from "../site/assets/js/calc/freelancer.js";
+import { donationCreditOf } from "../site/assets/js/calc/yearend.js";
+
+test("프리랜서 3.3%: 수입 3,000만 원 940909 → 환급 455,180원 (소득세 413,800 + 지방 41,380)", () => {
+  const r = freelancerRefund({ income: 30000000, code: "940909" });
+  assert.equal(r.expense, 19230000);
+  assert.equal(r.taxBase, 9270000);
+  assert.equal(r.calculated, 556200);
+  assert.equal(r.determined, 486200);
+  assert.equal(r.refundIncomeTax, 413800);
+  assert.equal(r.refundLocal, 41380);
+  assert.equal(r.refund, 455180);
+  assert.equal(r.simpleRateEligible, true);
+});
+
+test("프리랜서 3.3%: 4천만 원 초과분 초과율, 부양가족·국민연금 공제, 대상 경고", () => {
+  const r = freelancerRefund({ income: 50000000, code: "940909" });
+  assert.equal(r.expense, 25640000 + 4970000); // 4천만x64.1% + 1천만x49.7%
+  assert.equal(r.calculated, 1423500);
+  assert.equal(r.refund, 161150);
+  const d = freelancerRefund({ income: 30000000, code: "940909", dependents: 2, pensionPaid: 1200000 });
+  assert.equal(d.taxBase, 9270000 - 3000000 - 1200000);
+  // 세액이 7만 원보다 작으면 표준세액공제도 그만큼만
+  const s = freelancerRefund({ income: 3000000, code: "940909" });
+  assert.equal(s.calculated, 0);
+  assert.equal(s.standardCredit, 0);
+  assert.equal(s.refund, 90000 + 9000);
+  const t = freelancerRefund({ income: 5000000, code: "940909" }); // 과세표준 295,000원 x 6% = 17,700원 < 7만 원
+  assert.equal(t.standardCredit, 17700);
+  assert.equal(t.determined, 0);
+  assert.deepEqual(freelancerRefund({ income: 80000000, code: "940909" }).warnings, ["currentOver"]);
+  assert.deepEqual(freelancerRefund({ income: 30000000, code: "940909", prevYearIncome: 36000000 }).warnings, ["prevOver"]);
+  assert.equal(expenseRate("940906").rate, 0.776);
+  assert.throws(() => expenseRate("999999"));
+});
+
+test("프리랜서 초과율은 1 - (1 - 일반율) x 1.4 와 맞다(국세청 고시 표 대조)", async () => {
+  const { RATES } = await import("../site/assets/js/calc/rates.js");
+  for (const [code, , rate, excess] of RATES.freelancer.codes) {
+    assert.ok(Math.abs(1 - (1 - rate) * 1.4 - excess) < 0.0011, code);
+  }
+});
+
+test("연말정산 교육비·기부금 세액공제", () => {
+  assert.equal(donationCreditOf(10000000), 1500000);
+  assert.equal(donationCreditOf(20000000), 1500000 + 3000000);
+  assert.equal(donationCreditOf(40000000), 1500000 + 6000000 + 4000000);
+  const base = yearEndTax({ gross: 60000000, prepaidTax: 3000000, credit: 20000000, insurance: 1000000 });
+  const more = yearEndTax({ gross: 60000000, prepaidTax: 3000000, credit: 20000000, insurance: 1000000, education: 5000000, donation: 1000000 });
+  assert.equal(more.educationCredit, 750000);
+  assert.equal(more.donationCredit, 150000);
+  assert.equal(base.determined - more.determined, 900000);
+  // 기부금은 근로소득금액의 30%까지
+  const cap = yearEndTax({ gross: 30000000, donation: 100000000 });
+  assert.equal(cap.donationBase, Math.floor(cap.earnedIncome * 0.3));
+});

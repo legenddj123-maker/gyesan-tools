@@ -15,6 +15,7 @@ import { socialInsurance, COMPANY_SIZES } from "../site/assets/js/calc/insurance
 import { annualLeave } from "../site/assets/js/calc/leave.js";
 import { parentalLeavePay } from "../site/assets/js/calc/parental.js";
 import { yearEndTax } from "../site/assets/js/calc/yearend.js";
+import { freelancerRefund } from "../site/assets/js/calc/freelancer.js";
 
 export const SERVER_INFO = { name: "gyesan-tools", title: "계산해봄 Korean payroll, labor & tax calculators", version: "1.0.0" };
 const SITE = "https://legenddj123-maker.github.io/gyesan-tools/";
@@ -148,7 +149,7 @@ export const TOOLS = [
   {
     name: "korea_year_end_tax",
     title: "Korean year-end tax settlement refund (연말정산 환급)",
-    description: `Estimates the Korean year-end tax settlement for an employee with only employment income, for income year ${RATES.yearEnd.incomeYear}: earned income deduction, personal deduction, estimated social insurance premium deductions, credit card deduction (25% threshold, limits incl. child add-on), child tax credit, pension account (연금저축·IRP) credit, rent, insurance and medical credits, or the 130,000 KRW standard credit if better. Returns the determined tax and, if prepaid tax is given, the refund (positive) or additional payment (negative) including 10% local income tax. Simplified: education, donation, housing loan and extra personal deductions are not included.`,
+    description: `Estimates the Korean year-end tax settlement for an employee with only employment income, for income year ${RATES.yearEnd.incomeYear}: earned income deduction, personal deduction, estimated social insurance premium deductions, credit card deduction (25% threshold, limits incl. child add-on), child tax credit, pension account (연금저축·IRP) credit, rent, insurance, medical, education (15%) and donation (15%/30%/40%) credits, or the 130,000 KRW standard credit if better. Returns the determined tax and, if prepaid tax is given, the refund (positive) or additional payment (negative) including 10% local income tax. Simplified: housing loan, extra personal deductions, political and hometown donations are not included.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -166,10 +167,30 @@ export const TOOLS = [
         insurance: num("Protection-type insurance premiums, KRW (보장성 보험료)", { minimum: 0 }),
         medical: num("Medical expenses for self, 65+ or under-6 family members, KRW (의료비)", { minimum: 0 }),
         married: { type: "boolean", description: "Registered marriage in the income year (혼인 세액공제, once per lifetime). Default false" },
+        education: num("Eligible education expenses within per-person limits, KRW (교육비: self unlimited, preschool-high school child 3M, college 9M)", { minimum: 0 }),
+        donation: num("General and special donations, KRW, excluding political and hometown donations (기부금). Capped at 30% of earned income", { minimum: 0 }),
       },
       required: ["gross"],
     },
     run: (a) => ({ result: yearEndTax(a), sources: src("yearEnd", "incomeTax"), page: SITE + "tools/year-end-tax/" }),
+  },
+  {
+    name: "korea_freelancer_tax_refund",
+    title: "Korean freelancer 3.3% income tax refund (프리랜서 3.3% 종합소득세 환급)",
+    description: `Estimates the May comprehensive income tax refund for a Korean freelancer paid with 3.3% withholding (personal service business income only), income year ${RATES.freelancer.incomeYear}, filed with the simple expense rate (단순경비율): expense = revenue x industry rate (lower excess rate above 40M KRW), basic deduction 1.5M per person, national pension deduction, progressive tax, 70,000 KRW standard credit, 10% local income tax. Expense rates are the ${RATES.freelancer.expenseRateYear} income-year NTS notice until the next one is published. Flags cases where the simple rate does not apply (prior-year revenue 36M+ or current 75M+).`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        income: num("Gross revenue for the year before 3.3% withholding, KRW (수입금액)", { minimum: 0 }),
+        code: { type: "string", enum: RATES.freelancer.codes.map((c) => c[0]), description: "NTS industry code: " + RATES.freelancer.codes.map((c) => `${c[0]}=${c[1]}`).join(", ") + ". Default 940909" },
+        dependents: { type: "integer", minimum: 0, maximum: 20, description: "Basic deduction persons besides the taxpayer. Default 0" },
+        pensionPaid: num("National pension premiums paid directly during the year, KRW. Default 0", { minimum: 0 }),
+        prevYearIncome: num("Prior-year revenue, KRW, to check simple expense rate eligibility", { minimum: 0 }),
+        prepaidTax: num("Income tax withheld, excluding local tax, KRW. Default 3% of revenue", { minimum: 0 }),
+      },
+      required: ["income"],
+    },
+    run: (a) => ({ result: freelancerRefund(a), sources: src("freelancer", "incomeTax"), page: SITE + "tools/freelancer-tax-refund/" }),
   },
   {
     name: "korea_social_insurance",
@@ -227,7 +248,7 @@ export const TOOLS = [
   {
     name: "korea_rates",
     title: "Current Korean statutory rates (요율·기준 금액)",
-    description: "Returns the Korean statutory rates and amounts these tools use (minimum wage, social insurance rates incl. employer-only levies, income tax brackets, year-end settlement deductions and credits, unemployment benefit, parental leave benefit, annual leave, health insurance dependent thresholds), each with its legal source, status (enacted or government proposal) and effective date.",
+    description: "Returns the Korean statutory rates and amounts these tools use (minimum wage, social insurance rates incl. employer-only levies, income tax brackets, year-end settlement deductions and credits, freelancer simple expense rates, unemployment benefit, parental leave benefit, annual leave, health insurance dependent thresholds), each with its legal source, status (enacted or government proposal) and effective date.",
     inputSchema: { type: "object", properties: {} },
     run: () => ({ result: JSON.parse(JSON.stringify(RATES, (k, v) => (v === Infinity ? "Infinity" : v))) }),
   },

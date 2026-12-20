@@ -21,6 +21,10 @@
       <div><label for="ins">보장성 보험료</label><input id="ins" type="text" inputmode="numeric" data-money value="0"></div>
     </div>
     <div><label for="med">의료비<span class="hint">본인·65세 이상·6세 이하 가족분</span></label><input id="med" type="text" inputmode="numeric" data-money value="0"></div>
+    <div class="row2">
+      <div><label for="edu">교육비<span class="hint">본인 전액, 자녀는 1명당 300만(대학 900만) 원까지</span></label><input id="edu" type="text" inputmode="numeric" data-money value="0"></div>
+      <div><label for="don">기부금<span class="hint">종교단체·공익법인 등. 정치자금·고향사랑 제외</span></label><input id="don" type="text" inputmode="numeric" data-money value="0"></div>
+    </div>
     <label class="check"><input id="married" type="checkbox"> 2026년에 혼인신고를 했어요 <span class="hint">(생애 1회 50만 원)</span></label>
     <button class="primary" type="submit">환급액 계산하기</button>
   </form>
@@ -30,7 +34,7 @@
   <div class="big" id="refund"></div>
   <div id="msg"></div>
   <table class="breakdown"><tbody id="rows"></tbody></table>
-  <p class="hint">근로소득만 있는 직장인의 간이 추정이에요. 교육비·기부금·주택자금·경로우대 등은 빠져 있어서 실제로는 더 돌려받을 수 있어요. 최종 금액은 국세청 홈택스 연말정산 간소화와 회사 정산으로 확정돼요.</p>
+  <p class="hint">근로소득만 있는 직장인의 간이 추정이에요. 주택자금·경로우대·장애인 공제, 정치자금·고향사랑기부금은 빠져 있어서 실제로는 더 돌려받을 수 있어요. 최종 금액은 국세청 홈택스 연말정산 간소화와 회사 정산으로 확정돼요.</p>
 </div>
 <!--AD-->
 <script type="module">
@@ -46,7 +50,7 @@ $("f").addEventListener("submit", (e) => {
     gross: n("gross"), prepaidTax: prepaidRaw === "" ? undefined : n("prepaid"),
     dependents: Number($("dep").value) || 1, childrenForCredit: Number($("kids").value) || 0, childrenUnder20: Number($("kids20").value) || 0,
     credit: n("credit"), debit: n("debit"), marketTransit: n("market"), pensionSavings: n("savings"), irp: n("irp"),
-    rent: n("rent"), insurance: n("ins"), medical: n("med"), married: $("married").checked,
+    rent: n("rent"), insurance: n("ins"), medical: n("med"), education: n("edu"), donation: n("don"), married: $("married").checked,
   });
   if (r.refund === undefined) {
     $("label").textContent = "2026년 결정세액 (지방소득세 포함)";
@@ -73,6 +77,8 @@ $("f").addEventListener("submit", (e) => {
     if (r.rentCredit) list.push(["월세 세액공제", won(r.rentCredit)]);
     if (r.insuranceCredit) list.push(["보험료 세액공제", won(r.insuranceCredit)]);
     if (r.medicalCredit) list.push(["의료비 세액공제", won(r.medicalCredit)]);
+    if (r.educationCredit) list.push(["교육비 세액공제 (15%)", won(r.educationCredit)]);
+    if (r.donationCredit) list.push([`기부금 세액공제${r.donationBase < n("don") ? " (한도 적용)" : ""}`, won(r.donationCredit)]);
   }
   list.push(["결정세액 (소득세 + 지방소득세)", won(r.totalDetermined)]);
   if (r.prepaidTax !== undefined) list.push(["이미 낸 세금 (소득세 + 지방소득세)", won(r.prepaidTax + r.prepaidLocal)]);
@@ -93,6 +99,9 @@ $("f").requestSubmit();
 </ul>
 <h2>카드는 총급여의 25%를 넘게 써야 공제돼요</h2>
 <p>총급여 4,500만 원이면 1,125만 원까지는 공제가 없고, 넘는 금액부터 신용카드 15%, 체크카드·현금영수증 30%, 전통시장·대중교통 40%를 공제해요. 문턱은 공제율이 낮은 신용카드 사용액부터 채우기 때문에, 문턱까지는 신용카드를 쓰고 그 뒤로는 체크카드를 쓰는 게 유리해요. 공제 한도는 총급여 7천만 원 이하 300만 원, 초과 250만 원이고 전통시장·대중교통은 추가 한도가 있어요.</p>
+<h2>교육비와 기부금도 15%씩 돌려받아요</h2>
+<p>교육비는 낸 돈의 15%를 세금에서 빼 줘요. 본인 대학원·직업훈련비는 한도가 없고, 자녀는 취학 전·초중고 1명당 연 300만 원, 대학생 1명당 900만 원까지예요. 2026년 귀속부터는 9세 미만이거나 초등학교 2학년 이하 자녀의 예체능 학원비와 체육시설 수강료도 들어가요. 교복은 1명당 50만 원, 체험학습비는 30만 원까지 포함돼요. 예를 들어 초등학교 1학년 자녀의 태권도·피아노 학원비 200만 원과 본인 대학원 등록금 500만 원을 냈다면 700만 원 × 15% = 105만 원이 줄어요. 초등학교 3학년 이상 자녀의 학원비는 예체능이라도 빠져요.</p>
+<p>기부금은 1천만 원까지 15%, 1천만 원을 넘는 부분은 30%, 3천만 원을 넘는 부분은 40%를 공제해요. 종교단체 기부금은 근로소득금액의 10%, 그 밖의 일반기부금은 30%까지만 인정돼요(이 계산기는 30% 한도로 계산해요). 고향사랑기부금은 10만 원까지 전액(110분의 100), 10만 원 초과 20만 원 이하는 2026년부터 40%라서 따로 계산해야 해요. 교육비·기부금·의료비·보험료 세액공제는 특별세액공제라서, 이걸 받으면 표준세액공제 13만 원은 못 받아요. 계산기가 둘 중 유리한 쪽을 자동으로 골라요.</p>
 <h2>연금저축·IRP와 월세</h2>
 <p>연금저축은 600만 원, IRP를 합쳐 900만 원까지 납입액의 15%(총급여 5,500만 원 초과는 12%)를 세금에서 빼 줘요. 무주택 세대의 총급여 8천만 원 이하 근로자는 연 1,000만 원까지 월세의 17%(5,500만 원 초과는 15%)를 돌려받아요. 이 두 항목은 환급액을 가장 크게 바꾸는 항목이라 꼭 넣어 보세요.</p>
 </article>

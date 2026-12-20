@@ -32,11 +32,23 @@ export function cardDeduction(gross, { credit = 0, debit = 0, marketTransit = 0,
   return { threshold: gross * c.thresholdRatio, raw: Math.floor(raw), limit, deduction: Math.floor(base + extra) };
 }
 
+// 기부금 세액공제 (소득세법 제59조의4제4항): 1천만 원 이하 15%, 1천만~3천만 원 30%, 3천만 원 초과 40%
+export function donationCreditOf(amount) {
+  let credit = 0, prev = 0;
+  for (const [limit, rate] of Y().donation.tiers) {
+    if (amount <= prev) break;
+    credit += (Math.min(amount, limit) - prev) * rate;
+    prev = limit;
+  }
+  return Math.floor(credit);
+}
+
 /**
  * @param {object} o gross(총급여, 비과세 제외), prepaidTax(기납부 소득세, 지방세 제외. 없으면 추정),
  *   dependents(기본공제 인원, 본인 포함), childrenForCredit(2006~2016년생 자녀), childrenUnder20(20세 이하 자녀, 카드 한도),
  *   credit, debit(체크카드·현금영수증), marketTransit(전통시장·대중교통), pensionSavings(연금저축), irp,
- *   rent(연간 월세), insurance(보장성보험료), medical(본인·65세 이상·6세 이하 의료비), married(2026년 혼인신고)
+ *   rent(연간 월세), insurance(보장성보험료), medical(본인·65세 이상·6세 이하 의료비), married(2026년 혼인신고),
+ *   education(공제 대상 교육비, 가족분은 1명당 한도 안 금액), donation(일반·특례기부금, 정치자금·고향사랑 제외)
  */
 export function yearEndTax(o) {
   const y = Y();
@@ -60,6 +72,9 @@ export function yearEndTax(o) {
   const rentCredit = gross <= r.incomeLimit ? Math.floor(Math.min(o.rent || 0, r.limit) * (gross <= r.incomeLine ? r.rateLow : r.rateHigh)) : 0;
   const insuranceCredit = Math.floor(Math.min(o.insurance || 0, y.insurancePremium.limit) * y.insurancePremium.rate);
   const medicalCredit = Math.floor(Math.max((o.medical || 0) - gross * y.medical.floorRatio, 0) * y.medical.rate);
+  const educationCredit = Math.floor(Math.max(o.education || 0, 0) * y.education.rate);
+  const donationBase = Math.min(Math.max(o.donation || 0, 0), Math.floor(earned * y.donation.generalLimitRatio));
+  const donationCredit = donationCreditOf(donationBase);
 
   // 두 방식 중 세금이 적은 쪽: 특별공제(보험료 소득공제 + 특별세액공제 + 월세) vs 표준세액공제 13만 원
   const scenario = (itemized) => {
@@ -67,7 +82,7 @@ export function yearEndTax(o) {
     const base = Math.max(earned - personal - prem.pension - special - card.deduction, 0);
     const calculated = Math.floor(progressiveTax(base));
     const earnedCredit = Math.floor(earnedIncomeTaxCredit(calculated, gross));
-    const other = childCredit + pensionCredit + marriage + (itemized ? insuranceCredit + medicalCredit + rentCredit : y.standardCredit);
+    const other = childCredit + pensionCredit + marriage + (itemized ? insuranceCredit + medicalCredit + rentCredit + educationCredit + donationCredit : y.standardCredit);
     const determined = Math.max(calculated - earnedCredit - other, 0);
     return { itemized, specialDeduction: special, taxBase: base, calculated, earnedCredit, otherCredits: other, determined: floor10(determined) };
   };
@@ -80,7 +95,7 @@ export function yearEndTax(o) {
   const determinedLocal = floor10(best.determined * 0.1);
   const res = {
     gross, earnedIncome: earned, personal, premiums: prem, card, childCredit, pensionCredit, marriageCredit: marriage,
-    rentCredit, insuranceCredit, medicalCredit, usedStandardCredit: !best.itemized, ...best, determinedLocal,
+    rentCredit, insuranceCredit, medicalCredit, educationCredit, donationBase, donationCredit, usedStandardCredit: !best.itemized, ...best, determinedLocal,
     totalDetermined: best.determined + determinedLocal,
   };
   if (prepaid !== null) {

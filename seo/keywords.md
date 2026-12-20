@@ -8,3 +8,8 @@
 | unemployment | 2027 실업급여 계산기 / 실업급여 하한액 2027 |
 | age | 만 나이 계산기 |
 | health-insurance-dependent | 건강보험 피부양자 자격 계산기 / 피부양자 탈락 기준 2027 |
+| year-end-tax | 2026 연말정산 환급 계산기 / 연말정산 교육비 공제 예체능 학원비 |
+| social-insurance | 4대보험 사업주 부담 계산기 2027 |
+| annual-leave | 연차 계산기 퇴사 |
+| parental-leave | 육아휴직 급여 계산기 6+6 |
+| freelancer-tax-refund | 프리랜서 3.3% 환급 계산기 / 940909 단순경비율 환급 |

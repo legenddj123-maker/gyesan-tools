@@ -1,0 +1,70 @@
+<div class="card">
+  <form id="f" class="form-grid">
+    <div><label for="income">2026년 1년 수입 (3.3% 떼기 전)<span class="hint">지급명세서의 '지급액' 합계. 실제로 통장에 들어온 돈 ÷ 0.967</span></label><input id="income" type="text" inputmode="numeric" data-money value="30000000"><span class="hint readout"></span></div>
+    <div><label for="code">업종코드<span class="hint">홈택스 '지급명세서 등 제출내역'에서 확인. 모르면 940909</span></label><select id="code"></select></div>
+    <div class="row2">
+      <div><label for="dep">본인 외 부양가족<span class="hint">소득 100만 원 이하, 만 20세 이하·60세 이상 가족 1명당 150만 원</span></label><input id="dep" type="number" min="0" max="15" value="0"></div>
+      <div><label for="pension">직접 낸 국민연금 (1년)<span class="hint">지역가입자 납부액, 없으면 0</span></label><input id="pension" type="text" inputmode="numeric" data-money value="0"></div>
+    </div>
+    <div><label for="prev">2025년 수입 (선택)<span class="hint">3,600만 원 이상이면 단순경비율을 못 써요</span></label><input id="prev" type="text" inputmode="numeric" data-money value=""></div>
+    <button class="primary" type="submit">환급액 계산하기</button>
+  </form>
+</div>
+<div id="result" class="card result" aria-live="polite">
+  <div id="label">5월에 돌려받을 예상 환급액 (지방소득세 포함)</div>
+  <div class="big" id="refund"></div>
+  <div id="msg"></div>
+  <table class="breakdown"><tbody id="rows"></tbody></table>
+  <p class="hint">인적용역 사업소득만 있는 사람이 장부 없이 단순경비율로 신고하는 경우의 참고용 추정치예요. 경비율은 2025년 귀속 국세청 고시값이고, 2026년 귀속 고시(2027년 3월 예정)가 나오면 바꿔요. 최종 세액은 홈택스 신고로 정해져요.</p>
+</div>
+<!--AD-->
+<script type="module">
+import { freelancerRefund } from "../../assets/js/calc/freelancer.js";
+import { RATES } from "../../assets/js/calc/rates.js";
+import { won, readNumber, moneyInputs, rows, show } from "../../assets/js/ui.js";
+moneyInputs();
+const $ = (id) => document.getElementById(id);
+const pct = (x) => `${(x * 100).toFixed(1)}%`;
+$("code").innerHTML = RATES.freelancer.codes.map(([c, n, r, x]) => `<option value="${c}">${c} ${n} (${pct(r)}, 4천만 초과분 ${pct(x)})</option>`).join("");
+$("f").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const prevRaw = $("prev").value.trim();
+  const r = freelancerRefund({
+    income: readNumber($("income")), code: $("code").value, dependents: Number($("dep").value) || 0,
+    pensionPaid: readNumber($("pension")), prevYearIncome: prevRaw === "" ? undefined : readNumber($("prev")),
+  });
+  $("label").textContent = r.refund >= 0 ? "5월에 돌려받을 예상 환급액 (지방소득세 포함)" : "5월에 더 낼 예상 세액 (지방소득세 포함)";
+  $("refund").textContent = won(Math.abs(r.refund));
+  let msg = !r.simpleRateEligible ? '<p class="notice">아래 경고 때문에 단순경비율을 쓸 수 없는 경우라, 이 금액은 참고용이에요.</p>'
+    : r.refund >= 0 ? '<p class="good">미리 뗀 3.3%가 실제 세금보다 많아서 돌려받을 것으로 예상돼요.</p>'
+    : '<p class="bad">실제 세금이 미리 뗀 3.3%보다 많아서 5월에 더 낼 것으로 예상돼요.</p>';
+  if (r.warnings.includes("currentOver")) msg += '<p class="notice">올해 수입이 7,500만 원 이상이면 복식부기 의무자라 단순경비율을 쓸 수 없어요. 장부를 쓰거나 기준경비율로 신고해야 해서 이 결과와 많이 달라요.</p>';
+  if (r.warnings.includes("prevOver")) msg += '<p class="notice">2025년 수입이 3,600만 원 이상이면 단순경비율 대신 기준경비율이나 장부로 신고해야 해요. 이 결과보다 세금이 많이 나올 수 있어요.</p>';
+  if (r.income > RATES.freelancer.excessFrom) msg += `<p class="notice">4,000만 원을 넘는 수입에는 낮은 초과율 ${pct(r.excessRate)}가 적용돼요.</p>`;
+  $("msg").innerHTML = msg;
+  const list = [
+    ["수입금액", won(r.income)],
+    [`필요경비 (${r.code} 단순경비율 ${pct(r.rate)})`, won(r.expense)],
+    ["사업소득금액", won(r.businessIncome)],
+    ["기본공제 (1명당 150만 원)", won(r.personal)],
+  ];
+  if (r.pension) list.push(["국민연금 보험료 공제", won(r.pension)]);
+  list.push(["과세표준", won(r.taxBase)], ["산출세액", won(r.calculated)], ["표준세액공제", won(r.standardCredit)],
+    ["결정세액 (소득세 + 지방소득세)", won(r.determined + r.determinedLocal)],
+    ["미리 뗀 세금 3.3% (소득세 3% + 지방소득세 0.3%)", won(r.prepaidTax + r.prepaidLocal)],
+    [r.refund >= 0 ? "환급액" : "추가 납부액", won(Math.abs(r.refund)), "total"]);
+  rows($("rows"), list);
+  show($("result"));
+});
+$("f").requestSubmit();
+</script>
+<article>
+<h2>3.3%는 미리 뗀 세금이라 5월에 다시 계산해요</h2>
+<p>프리랜서나 강사, 배달 라이더처럼 회사와 고용계약 없이 일하고 돈을 받으면 지급하는 쪽이 3.3%(소득세 3% + 지방소득세 0.3%)를 떼고 줘요. 이건 미리 내 둔 세금일 뿐이라, 다음 해 5월 종합소득세 신고 때 1년 치 세금을 정확히 다시 계산해서 더 냈으면 돌려받고 덜 냈으면 더 내요. 2026년에 번 돈은 2027년 5월 1일부터 31일까지 신고해요. 다른 소득이 없고 수입이 많지 않다면 대부분 돌려받는 쪽이에요.</p>
+<h2>단순경비율로 경비를 인정받아요</h2>
+<p>장부를 쓰지 않아도 국세청이 업종별로 정한 비율만큼은 경비로 빼 줘요. 이게 단순경비율이에요. 예를 들어 기타자영업(940909)은 64.1%라서 수입 3,000만 원 중 1,923만 원이 경비로 빠지고 1,077만 원에만 세금이 붙어요. 여기서 본인 기본공제 150만 원을 빼면 과세표준 927만 원, 세율 6%로 산출세액 556,200원, 표준세액공제 7만 원을 빼면 결정세액은 486,200원이에요. 미리 뗀 소득세가 90만 원이니 소득세 413,800원과 지방소득세 41,380원을 합쳐 455,180원을 돌려받아요. 경비율은 업종마다 달라서 보험설계사(77.6%)나 퀵서비스배달원(79.4%)은 더 많이, 자문·고문료(58.4%)나 작가(58.7%)는 더 적게 경비로 인정돼요.</p>
+<h2>단순경비율을 쓸 수 있는 조건</h2>
+<p>인적용역 사업자는 직전 연도(2025년) 수입이 3,600만 원 미만이고, 신고하는 해(2026년) 수입이 7,500만 원 미만이어야 해요. 2026년에 처음 일을 시작했다면 2026년 수입이 7,500만 원 미만이면 돼요. 직전 연도 수입이 3,600만 원 이상이면 기준경비율(주요 경비는 증빙이 있어야 인정)이나 간편장부로 신고해야 해서 세금이 크게 늘 수 있어요. 또 수입이 4,000만 원을 넘으면 넘는 부분에는 더 낮은 '초과율'이 적용돼요(기타자영업 49.7%).</p>
+<h2>환급을 늘리는 방법과 주의할 점</h2>
+<p>부모님이나 배우자, 자녀를 부양하고 있다면 1명당 150만 원씩 기본공제를 받을 수 있어요(나이·소득 요건 있음). 지역가입자로 직접 낸 국민연금 보험료는 전액 소득공제돼요. 반대로 같은 해에 회사에서 받은 근로소득이 있으면 합쳐서 계산하기 때문에 세율이 올라가 환급이 줄거나 더 낼 수 있어요. 이 계산기는 사업소득만 있는 경우를 가정해요. 홈택스의 '모두채움' 안내문을 받은 사람은 대부분 단순경비율 대상이고, 신고서에 금액이 미리 채워져 있어서 확인만 하고 제출하면 돼요.</p>
+</article>

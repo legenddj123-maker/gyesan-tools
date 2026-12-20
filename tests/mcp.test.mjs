@@ -20,10 +20,10 @@ test("MCP 알림에는 답하지 않고, 모르는 메서드는 오류", () => {
   assert.equal(handle({ jsonrpc: "2.0", id: 3, method: "nope" }).error.code, -32601);
 });
 
-test("MCP tools/list: 도구 11개, run 함수는 노출하지 않음", () => {
+test("MCP tools/list: 도구 12개, run 함수는 노출하지 않음", () => {
   const { tools } = handle({ jsonrpc: "2.0", id: 1, method: "tools/list" }).result;
   assert.equal(tools.length, TOOLS.length);
-  assert.equal(tools.length, 11);
+  assert.equal(tools.length, 12);
   for (const t of tools) {
     assert.equal(t.run, undefined);
     assert.equal(t.inputSchema.type, "object");
@@ -98,6 +98,16 @@ test("MCP 새 도구 4개는 사이트 계산과 같다", async () => {
   const l = call("korea_annual_leave", { startDate: "2025-01-01", asOf: "2026-01-01", leaving: true });
   assert.equal(l.structuredContent.result.total, 11);
   assert.equal(call("korea_annual_leave", { startDate: "2026-01-01", asOf: "2025-01-01" }).isError, true);
+});
+
+test("MCP 프리랜서 3.3% 환급 도구는 사이트 계산과 같다", async () => {
+  const { freelancerRefund } = await import("../site/assets/js/calc/freelancer.js");
+  const f = call("korea_freelancer_tax_refund", { income: 30000000, code: "940926", dependents: 1 });
+  assert.deepEqual(f.structuredContent.result, freelancerRefund({ income: 30000000, code: "940926", dependents: 1 }));
+  assert.ok(f.structuredContent.sources.freelancer.source);
+  assert.equal(call("korea_freelancer_tax_refund", { income: 30000000, code: "123456" }).isError, true);
+  const y = call("korea_year_end_tax", { gross: 50000000, education: 3000000, donation: 500000 });
+  assert.equal(y.structuredContent.result.educationCredit, 450000);
 });
 
 test("manifest 도구 목록은 서버 도구와 같다", async () => {
