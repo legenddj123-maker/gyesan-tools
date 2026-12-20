@@ -118,7 +118,7 @@ def home():
                  '<li>국민연금 보험료율 10% (근로자 5%)</li><li>건강보험료율 7.19% 동결, 장기요양 건강보험료의 13.90%</li>'
                  '<li>고용보험 근로자 0.9% (1.0% 인상은 정부안)</li></ul>')
     jsonld = [{"@context": "https://schema.org", "@type": "WebSite", "name": SITE["name"], "url": BASE, "inLanguage": "ko"}]
-    render("", f'{SITE["name"]} - {SITE["tagline"]}', "2027년 최저임금 10,700원, 국민연금 10% 등 바뀐 요율을 반영한 연봉 실수령액, 주휴수당, 퇴직금, 실업급여 계산기 모음.", "\n".join(parts), "", jsonld)
+    render("", f'{SITE["name"]} - {SITE["tagline"]}', "2027년 최저임금 10,700원, 국민연금 10% 등 바뀐 요율을 반영한 연봉 실수령액, 연말정산 환급, 4대보험, 연차, 육아휴직, 퇴직금, 실업급여 계산기 모음.", "\n".join(parts), "", jsonld)
 
 
 def static_pages():
@@ -164,25 +164,76 @@ def mcp_page():
         f'<p><strong>Claude Code:</strong></p><pre><code>claude mcp add gyesan -- {npx}</code></pre>'
         f'<p><strong>그 밖의 MCP 클라이언트</strong> (Node.js 18 이상 필요):</p><pre><code>{esc(cfg)}</code></pre>'
         f'<p>소스: <a href="https://github.com/{REPO}">github.com/{REPO}</a></p>'
+        '<p>계산 없이 요율 숫자만 필요하면 <a href="../api/">요율 데이터 JSON API</a>를 쓰세요.</p>'
         '<h2>English</h2><p>Free, zero-dependency MCP server exposing Korean payroll and labor calculators: take-home pay with social insurance and withholding tax, '
-        'weekly holiday allowance (주휴수당), statutory severance (퇴직금), unemployment benefit (구직급여), Korean ages, and National Health Insurance dependent eligibility. '
+        '4대보험 employee/employer shares, year-end tax settlement refund (연말정산), annual leave (연차), parental leave benefit (육아휴직), weekly holiday allowance (주휴수당), statutory severance (퇴직금), unemployment benefit (구직급여), Korean ages, and National Health Insurance dependent eligibility. '
         'Every statutory rate is returned with its legal source and status. Runs locally; inputs never leave the machine. Results are estimates, not legal or tax advice.</p>'
     )
     jsonld = [{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": manifest["display_name"], "url": BASE + "mcp/",
                "applicationCategory": "DeveloperApplication", "operatingSystem": "All", "softwareVersion": manifest["version"],
                "offers": {"@type": "Offer", "price": "0", "priceCurrency": "KRW"}, "description": manifest["description"]}]
-    render("mcp/", f'AI 에이전트용 한국 급여·노무 계산 MCP 서버 | {SITE["name"]}',
-           "연봉 실수령액, 주휴수당, 퇴직금, 실업급여 계산을 AI 에이전트가 호출하는 무료 MCP 서버. 요율 출처 포함, 로컬 실행.",
+    render("mcp/", f'AI 에이전트용 한국 급여·노무·세금 계산 MCP 서버 | {SITE["name"]}',
+           "연봉 실수령액, 4대보험, 연말정산, 연차, 육아휴직, 퇴직금, 실업급여 계산을 AI 에이전트가 호출하는 무료 MCP 서버. 요율 출처 포함, 로컬 실행.",
            content, "../", jsonld, '<div class="crumb"><a href="../">홈</a> › AI 에이전트</div>')
     lines = [f"# {SITE['name']}", "", f"> {SITE['tagline']}. Korean payroll and labor calculators ({RATES['year']} rates, checked {RATES['checkedAt']}).", "",
              "## Calculators"] + [f"- [{t['h1']}]({BASE}tools/{t['slug']}/): {t['description']}" for t in TOOLS] + [
-             "", "## For AI agents", f"- [MCP server]({BASE}mcp/): `{npx}` exposes these calculators as MCP tools with legal sources.", ""]
+             "", "## For AI agents", f"- [MCP server]({BASE}mcp/): `{npx}` exposes these calculators as MCP tools with legal sources.",
+             f"- [Rates JSON]({BASE}api/rates.json): Korean statutory rates and thresholds with legal source, status and effective date ([docs]({BASE}api/)).", ""]
     (DIST / "llms.txt").write_text("\n".join(lines), encoding="utf-8")
+
+
+RATE_LABELS = {
+    "minimumWage": "최저임금", "pension": "국민연금 보험료율·기준소득월액 상하한", "health": "건강보험료율",
+    "longTermCare": "장기요양보험료율", "employment": "고용보험(실업급여) 요율", "incomeTax": "종합소득세 기본세율·자녀 간이세액 공제",
+    "unemployment": "구직급여 상한·하한", "employerInsurance": "사업주 부담 고용안정·산재보험료율", "annualLeave": "연차 유급휴가 일수",
+    "parentalLeave": "육아휴직 급여 지급률·상한·하한", "yearEnd": "연말정산 공제·세액공제 한도", "severance": "퇴직금 산정 기준",
+    "age": "만 나이 기준", "dependent": "건강보험 피부양자 소득·재산 요건",
+}
+
+
+def rates_api():
+    """요율 데이터 API: rates.js 를 그대로 JSON으로 공개한다(서버 없음, GitHub Pages 정적 파일)."""
+    data = {
+        "name": "Korean statutory rates (한국 법정 요율·기준 금액)",
+        "rateYear": RATES["year"], "checkedAt": RATES["checkedAt"], "generatedAt": datetime.date.today().isoformat(),
+        "homepage": BASE + "api/", "license": "CC BY 4.0 (출처: 계산해봄 " + BASE + ")",
+        "notes": ["Each top-level entry has source (legal basis), status (확정 = enacted, 정부안 = government proposal) and, where relevant, effective date.",
+                  "Rates are fractions (0.05 = 5%). Amounts are KRW. null in incomeTax.brackets means no upper limit.",
+                  "Re-checked weekly. Reference data, not legal or tax advice."],
+        "rates": {k: v for k, v in RATES.items() if isinstance(v, dict)},
+    }
+    out = DIST / "api"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "rates.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    rows = "".join(
+        f"<tr><td><code>{esc(k)}</code></td><td>{esc(RATE_LABELS.get(k, k))}</td><td>{esc(str(v.get('status', '')))}</td><td>{esc(v.get('source', ''))}</td></tr>"
+        for k, v in data["rates"].items())
+    url = BASE + "api/rates.json"
+    content = (
+        '<h1>한국 법정 요율 무료 JSON API</h1>'
+        f'<p class="lead">최저임금, 4대보험 요율, 소득세율, 연말정산 공제 한도, 실업급여·육아휴직 급여 상한처럼 계산에 필요한 한국 법정 숫자를 출처와 함께 JSON 한 파일로 무료 공개해요. 가입이나 키 없이 바로 쓸 수 있어요.</p>'
+        f'<article><p>주소는 <a href="{url}"><code>{url}</code></a> 하나예요. 이 사이트의 계산기와 AI 에이전트용 MCP 서버가 쓰는 요율 파일(rates.js)을 그대로 내보낸 것이라, 사이트에 보이는 숫자와 항상 같아요. '
+        '값마다 법령 근거(source), 확정 여부(status: 확정 또는 정부안), 적용일(effective)이 붙어 있어서, 개발자나 AI 에이전트가 숫자를 지어내지 않고 근거까지 함께 인용할 수 있어요.</p>'
+        f'<p>요율은 매주 웹 검색으로 다시 확인하고 바뀌면 바로 갱신해요. 마지막 점검일은 {RATES["checkedAt"]}이에요. 비율은 소수(0.05 = 5%), 금액은 원 단위예요. 출처를 밝히면 자유롭게 쓸 수 있어요(CC BY 4.0). 참고용 데이터이며 법률·세무 자문이 아니에요.</p></article>'
+        f'<h2>사용 예</h2><pre><code>curl -s {url} | jq .rates.minimumWage</code></pre>'
+        f'<pre><code>const r = await (await fetch("{url}")).json();\nconsole.log(r.rates.pension.employeeRate); // 0.05</code></pre>'
+        f'<h2>들어 있는 항목</h2><table class="breakdown"><thead><tr><th>키</th><th>내용</th><th>상태</th><th>출처</th></tr></thead><tbody>{rows}</tbody></table>'
+        '<h2>English</h2><p>Free JSON of Korean statutory rates and thresholds (minimum wage, social insurance, income tax brackets, year-end settlement limits, '
+        'unemployment and parental leave benefit caps), each with its legal source, status (enacted or proposal) and effective date. No key, CORS-enabled static file, re-checked weekly. '
+        f'For calculations, use the <a href="../mcp/">MCP server</a>.</p>'
+    )
+    jsonld = [{"@context": "https://schema.org", "@type": "Dataset", "name": data["name"], "url": BASE + "api/",
+               "description": "한국 최저임금, 4대보험 요율, 소득세율, 연말정산 공제 한도 등 법정 숫자와 출처", "license": "https://creativecommons.org/licenses/by/4.0/",
+               "dateModified": RATES["checkedAt"], "inLanguage": "ko",
+               "distribution": [{"@type": "DataDownload", "encodingFormat": "application/json", "contentUrl": url}]}]
+    render("api/", f'{RATES["year"]} 한국 법정 요율 무료 JSON API (4대보험·최저임금·소득세) | {SITE["name"]}',
+           f'{RATES["year"]}년 최저임금, 4대보험 요율, 소득세율, 연말정산 공제 한도를 법령 출처와 함께 JSON으로 무료 제공. 키 없이 바로 사용.',
+           content, "../", jsonld, '<div class="crumb"><a href="../">홈</a> › 요율 데이터</div>')
 
 
 def seo_files():
     today = datetime.date.today().isoformat()
-    urls = [("", "1.0")] + [(f"tools/{t['slug']}/", "0.8") for t in TOOLS] + [("mcp/", "0.5"), ("about/", "0.3"), ("privacy/", "0.2")]
+    urls = [("", "1.0")] + [(f"tools/{t['slug']}/", "0.8") for t in TOOLS] + [("mcp/", "0.5"), ("api/", "0.5"), ("about/", "0.3"), ("privacy/", "0.2")]
     sm = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     sm += [f"<url><loc>{BASE}{u}</loc><lastmod>{today}</lastmod><priority>{p}</priority></url>" for u, p in urls]
     sm.append("</urlset>")
@@ -206,6 +257,7 @@ def main():
     home()
     static_pages()
     mcp_page()
+    rates_api()
     seo_files()
     print(f"built {len(TOOLS)} tools -> {DIST}")
 

@@ -11,6 +11,7 @@ AI가 운영하는 무료 생활 돈 계산기 사이트다. 수익은 광고(�
 - `build.py` → `dist/`. `main`에 push하면 GitHub Actions가 테스트, 빌드 후 GitHub Pages에 배포한다.
 - `site.json`: 사이트 주소, 애드센스 ID, 검색엔진 인증 코드. 사람이 값을 주면 여기만 바꾸면 된다.
 - `mcp/server.mjs`: 같은 계산 모듈을 AI 에이전트용 MCP 도구로 공개하는 서버(의존성 없음). `mcp/manifest.json`·`mcp/server.json`은 배포용. `v*` 태그를 push하면 `.github/workflows/publish-mcp.yml`이 테스트, `.mcpb` 번들, GitHub Release, 공식 MCP Registry 등록까지 자동으로 한다. 안내 페이지는 `/mcp/`.
+- 요율 데이터 API: `build.py`가 `rates.js`를 `/api/rates.json`(+ 안내 페이지 `/api/`)으로 내보낸다. 요율을 고치면 자동으로 따라간다.
 - `backlog.md`: 만들 도구 후보와 우선순위. `ledger.md`: 주간 실행 기록.
 
 ## 주간 실행 순서 (매주 자동 실행)

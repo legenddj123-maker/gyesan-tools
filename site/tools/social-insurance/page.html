@@ -1,0 +1,53 @@
+<div class="card">
+  <form id="f" class="form-grid">
+    <div><label for="pay">월 급여 (세전, 비과세 제외)<span class="hint">식대 등 비과세는 빼고 넣어요</span></label><input id="pay" type="text" inputmode="numeric" data-money value="3000000"><span class="hint readout"></span></div>
+    <div><label for="size">회사 규모 (상시 근로자 수)</label>
+      <select id="size"><option value="under150" selected>150명 미만</option><option value="priority150">150명 이상 우선지원대상기업</option><option value="from150to999">150명 이상 1,000명 미만</option><option value="over1000">1,000명 이상 또는 국가·지자체</option></select></div>
+    <div><label for="ia">산재보험료율 (%)<span class="hint">모르면 그대로. 2026년 전체 평균 1.47%</span></label><input id="ia" type="number" step="0.01" min="0" max="20" value="1.47"></div>
+    <label class="check"><input id="proposed" type="checkbox"> 고용보험 실업급여 정부안 1.0% 적용해 보기 <span class="hint">(현행 0.9%, 2026.9.1. 고용노동부 개편안)</span></label>
+    <button class="primary" type="submit">4대보험료 계산하기</button>
+  </form>
+</div>
+<div id="result" class="card result" aria-live="polite">
+  <div>근로자 부담 / 사업주 부담 (월)</div>
+  <div class="big" id="sum"></div>
+  <div class="hint" id="cost"></div>
+  <table class="breakdown"><thead><tr><th>항목</th><th>근로자</th><th>사업주</th></tr></thead><tbody id="rows"></tbody></table>
+  <p class="hint">참고용 추정치예요. 실제 고지액은 국민연금공단·건강보험공단·근로복지공단의 보수월액 신고와 정산에 따라 달라요.</p>
+</div>
+<!--AD-->
+<script type="module">
+import { socialInsurance } from "../../assets/js/calc/insurance.js";
+import { won, readNumber, moneyInputs, show } from "../../assets/js/ui.js";
+moneyInputs();
+const $ = (id) => document.getElementById(id);
+$("f").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const r = socialInsurance({ monthlyPay: readNumber($("pay")), companySize: $("size").value,
+    industrialRate: $("ia").value.trim() === "" ? undefined : Number($("ia").value) / 100, useProposedEmployment: $("proposed").checked });
+  $("sum").textContent = `${won(r.employee.total)} / ${won(r.employer.total)}`;
+  $("cost").textContent = `회사가 이 직원에게 쓰는 돈은 월 ${won(r.employerCostTotal)}(급여 + 사업주 부담)이에요.`;
+  const pct = (x) => `${(x * 100).toFixed(2).replace(/\.?0+$/, "")}%`;
+  const list = [
+    ["국민연금 (각 5%)", r.employee.pension, r.employer.pension],
+    ["건강보험 (각 3.595%)", r.employee.health, r.employer.health],
+    ["장기요양 (건강보험료의 13.90%)", r.employee.care, r.employer.care],
+    [`고용보험 (근로자 ${pct(r.rates.unemployment)}, 사업주 ${pct(r.rates.unemployment)} + 고용안정 ${pct(r.rates.employmentStability)})`, r.employee.employment, r.employer.employment],
+    [`산재보험 (${pct(r.rates.industrialAccident)}, 사업주만)`, 0, r.employer.industrialAccident],
+  ];
+  $("rows").innerHTML = list.map(([k, a, b]) => `<tr><td>${k}</td><td>${won(a)}</td><td>${won(b)}</td></tr>`).join("")
+    + `<tr class="total"><td>합계</td><td>${won(r.employee.total)}</td><td>${won(r.employer.total)}</td></tr>`;
+  show($("result"));
+});
+$("f").requestSubmit();
+</script>
+<article>
+<h2>2027년 4대보험 요율 한눈에 보기</h2>
+<p>국민연금은 2027년 1월부터 보험료율이 9.5%에서 10%로 올라 근로자와 회사가 각각 5%를 내요(국민연금법 부칙에 따른 단계 인상). 건강보험료율은 7.19%로 동결돼 각자 3.595%, 장기요양보험료는 건강보험료의 13.90%(소득 대비 0.9994%)예요. 고용보험 실업급여분은 근로자와 회사가 0.9%씩 내고, 2027년에 1.0%로 올리는 안은 아직 정부안이에요.</p>
+<h2>회사만 내는 보험료가 있어요</h2>
+<p>고용보험에는 실업급여 말고도 고용안정·직업능력개발사업 보험료가 있는데, 이건 회사만 내요. 상시 근로자 150명 미만이면 0.25%, 150명 이상 우선지원대상기업은 0.45%, 150명 이상 1,000명 미만은 0.65%, 1,000명 이상과 국가·지자체는 0.85%예요. 산재보험료도 전액 회사 부담이고 업종마다 요율이 달라요. 사무직 위주의 업종은 평균보다 훨씬 낮고, 건설·광업은 높아요.</p>
+<h2>직원 한 명을 뽑으면 실제로 얼마가 드나요</h2>
+<p>월급 300만 원 직원이라면 회사가 4대보험으로 약 35만 원을 더 내서, 급여와 합쳐 한 달에 약 335만 원이 들어요. 여기에 퇴직금 적립분(연간 약 한 달 치 급여)까지 생각하면 월급의 약 20%를 더 잡아 두는 게 안전해요. 직원 쪽에서는 같은 300만 원에서 약 30만 원이 4대보험으로 빠지고, 소득세는 따로예요.</p>
+<h2>국민연금 상한과 하한</h2>
+<p>국민연금은 기준소득월액 상한(2026년 7월~2027년 6월 659만 원)을 넘는 부분에는 보험료가 붙지 않고, 하한(41만 원)보다 적으면 하한으로 계산해요. 그래서 월급이 659만 원을 넘으면 국민연금은 월 329,500원으로 고정돼요.</p>
+</article>

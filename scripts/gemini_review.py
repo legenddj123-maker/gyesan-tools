@@ -35,7 +35,7 @@ def call(model, prompt):
     req = urllib.request.Request(url, data=json.dumps(body).encode(), method="POST")
     req.add_header("Content-Type", "application/json")
     req.add_header("x-goog-api-key", os.environ.get("GEMINI_API_KEY", "placeholder-replaced-by-proxy"))
-    with urllib.request.urlopen(req, timeout=240) as r:
+    with urllib.request.urlopen(req, timeout=480) as r:
         data = json.load(r)
     return data["candidates"][0]["content"]["parts"][0]["text"]
 
@@ -56,7 +56,7 @@ def main():
         "8점 이상이고 critical_issues가 비어야 PASS.\n\n"
         f"[검수 대상]\n{collect(slugs)}"
     )
-    models = [model, "gemini-2.5-flash"]
+    models = [model, "gemini-3.5-flash"]
     out = None
     for attempt in range(6):
         m = models[0] if attempt < 3 else models[1]

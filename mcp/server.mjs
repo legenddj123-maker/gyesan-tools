@@ -11,8 +11,12 @@ import { severancePay } from "../site/assets/js/calc/severance.js";
 import { unemploymentBenefit } from "../site/assets/js/calc/unemployment.js";
 import { koreanAges } from "../site/assets/js/calc/age.js";
 import { checkDependent } from "../site/assets/js/calc/dependent.js";
+import { socialInsurance, COMPANY_SIZES } from "../site/assets/js/calc/insurance.js";
+import { annualLeave } from "../site/assets/js/calc/leave.js";
+import { parentalLeavePay } from "../site/assets/js/calc/parental.js";
+import { yearEndTax } from "../site/assets/js/calc/yearend.js";
 
-export const SERVER_INFO = { name: "gyesan-tools", title: "계산해봄 Korean payroll & labor calculators", version: "1.0.0" };
+export const SERVER_INFO = { name: "gyesan-tools", title: "계산해봄 Korean payroll, labor & tax calculators", version: "1.0.0" };
 const SITE = "https://legenddj123-maker.github.io/gyesan-tools/";
 const SUPPORTED = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const DISCLAIMER = `Estimate for reference only, based on Korean law and rates for ${RATES.year} (rates last checked ${RATES.checkedAt}). Not legal or tax advice. Amounts are in KRW.`;
@@ -142,9 +146,88 @@ export const TOOLS = [
     run: (a) => ({ result: checkDependent({ ...a, income: a.income || {} }), sources: src("dependent"), page: SITE + "tools/health-insurance-dependent/" }),
   },
   {
+    name: "korea_year_end_tax",
+    title: "Korean year-end tax settlement refund (연말정산 환급)",
+    description: `Estimates the Korean year-end tax settlement for an employee with only employment income, for income year ${RATES.yearEnd.incomeYear}: earned income deduction, personal deduction, estimated social insurance premium deductions, credit card deduction (25% threshold, limits incl. child add-on), child tax credit, pension account (연금저축·IRP) credit, rent, insurance and medical credits, or the 130,000 KRW standard credit if better. Returns the determined tax and, if prepaid tax is given, the refund (positive) or additional payment (negative) including 10% local income tax. Simplified: education, donation, housing loan and extra personal deductions are not included.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        gross: num("Total taxable salary for the year, excluding non-taxable allowances, KRW (총급여)", { exclusiveMinimum: 0 }),
+        prepaidTax: num("Income tax already withheld during the year, excluding local income tax, KRW (기납부 소득세). Omit to get only the determined tax", { minimum: 0 }),
+        dependents: { type: "integer", minimum: 1, maximum: 20, description: "Number of basic deduction persons including the employee (기본공제 인원). Default 1" },
+        childrenForCredit: { type: "integer", minimum: 0, maximum: 10, description: `Children eligible for the child tax credit (${RATES.yearEnd.childCredit.birthYears}). Default 0` },
+        childrenUnder20: { type: "integer", minimum: 0, maximum: 10, description: "Children aged 20 or under, raises the card deduction limit. Default 0" },
+        credit: num("Credit card spending, KRW (신용카드)", { minimum: 0 }),
+        debit: num("Debit card and cash receipt spending, KRW (체크카드·현금영수증)", { minimum: 0 }),
+        marketTransit: num("Traditional market and public transit spending, KRW, not included in credit/debit (전통시장·대중교통)", { minimum: 0 }),
+        pensionSavings: num("Pension savings account contributions, KRW (연금저축)", { minimum: 0 }),
+        irp: num("IRP contributions, KRW", { minimum: 0 }),
+        rent: num("Monthly rent paid during the year, total KRW (월세, 무주택)", { minimum: 0 }),
+        insurance: num("Protection-type insurance premiums, KRW (보장성 보험료)", { minimum: 0 }),
+        medical: num("Medical expenses for self, 65+ or under-6 family members, KRW (의료비)", { minimum: 0 }),
+        married: { type: "boolean", description: "Registered marriage in the income year (혼인 세액공제, once per lifetime). Default false" },
+      },
+      required: ["gross"],
+    },
+    run: (a) => ({ result: yearEndTax(a), sources: src("yearEnd", "incomeTax"), page: SITE + "tools/year-end-tax/" }),
+  },
+  {
+    name: "korea_social_insurance",
+    title: "Korean social insurance, employee and employer shares (4대보험)",
+    description: "Monthly Korean social insurance contributions split into employee and employer shares: National Pension (with income cap/floor), health insurance, long-term care, employment insurance (employer adds the job stability and vocational training levy by company size) and industrial accident insurance (employer only, industry-specific rate). Also returns the employer's total monthly cost.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        monthlyPay: num("Monthly taxable pay excluding non-taxable allowances, KRW (월 보수)", { minimum: 0 }),
+        companySize: { type: "string", enum: Object.keys(COMPANY_SIZES), description: "Company size: " + Object.entries(COMPANY_SIZES).map(([k, v]) => `${k}=${v}`).join(", ") + ". Default under150" },
+        industrialRate: num(`Industrial accident insurance rate as a fraction, e.g. 0.0147. Default: ${RATES.employerInsurance.industrialAccidentYear} all-industry average`, { minimum: 0, maximum: 0.5 }),
+        useProposedEmployment: { type: "boolean", description: "Apply the proposed (not yet enacted) 1.0% unemployment insurance rate instead of 0.9%. Default false" },
+      },
+      required: ["monthlyPay"],
+    },
+    run: (a) => ({ result: socialInsurance(a), sources: src("pension", "health", "longTermCare", "employment", "employerInsurance"), page: SITE + "tools/social-insurance/" }),
+  },
+  {
+    name: "korea_annual_leave",
+    title: "Korean annual paid leave days and allowance (연차)",
+    description: "Annual paid leave under the Korean Labor Standards Act art. 60, by hire date: 1 day per full month in the first year (max 11), 15 days per year after, +1 day every 2 years (max 25). Handles leaving after exactly one year (no 15 days, per Supreme Court 2021다227100), workers under 15 hours/week (no leave), and computes the unused leave allowance from monthly ordinary wage. Applies to workplaces with 5+ employees.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        startDate: date("Hire date YYYY-MM-DD (입사일)"),
+        asOf: date("Reference date YYYY-MM-DD. Default: today in Korea"),
+        leaving: { type: "boolean", description: "asOf is the separation date (day after the last working day). Default false" },
+        monthlyWage: num("Monthly ordinary wage, KRW (월 통상임금). Needed for the allowance", { minimum: 0 }),
+        weeklyHours: num("Contracted hours per week. Default 40", { minimum: 0, maximum: 52 }),
+        unusedDays: num("Unused leave days for the allowance. Default 0", { minimum: 0 }),
+      },
+      required: ["startDate"],
+    },
+    run: (a) => {
+      const asOf = a.asOf || today();
+      if (asOf < a.startDate) throw new Error("asOf must not be before startDate");
+      return { result: { asOf, ...annualLeave({ ...a, asOf }) }, sources: src("annualLeave"), page: SITE + "tools/annual-leave/" };
+    },
+  },
+  {
+    name: "korea_parental_leave_pay",
+    title: "Korean parental leave benefit (육아휴직 급여)",
+    description: "Month-by-month Korean parental leave benefit from employment insurance for leave starting 2025 or later: months 1-3 100% of ordinary wage capped at 2.5M KRW, months 4-6 100% capped at 2M, month 7+ 80% capped at 1.6M, floor 700k. Supports the 6+6 both-parents special case (caps 2.5M to 4.5M in the first 6 months) and the single-parent special case. Up to 18 months.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        monthlyWage: num("Monthly ordinary wage, KRW (월 통상임금)", { minimum: 0 }),
+        months: { type: "integer", minimum: 1, maximum: 18, description: "Months of leave" },
+        type: { type: "string", enum: ["standard", "sixPlusSix", "singleParent"], description: "standard, sixPlusSix (both parents take leave for the same child within 18 months of birth), or singleParent. Default standard" },
+      },
+      required: ["monthlyWage", "months"],
+    },
+    run: (a) => ({ result: parentalLeavePay(a), sources: src("parentalLeave"), page: SITE + "tools/parental-leave/" }),
+  },
+  {
     name: "korea_rates",
     title: "Current Korean statutory rates (요율·기준 금액)",
-    description: "Returns the Korean statutory rates and amounts these tools use (minimum wage, social insurance rates, income tax brackets, unemployment benefit cap and floor, health insurance dependent thresholds), each with its legal source, status (enacted or government proposal) and effective date.",
+    description: "Returns the Korean statutory rates and amounts these tools use (minimum wage, social insurance rates incl. employer-only levies, income tax brackets, year-end settlement deductions and credits, unemployment benefit, parental leave benefit, annual leave, health insurance dependent thresholds), each with its legal source, status (enacted or government proposal) and effective date.",
     inputSchema: { type: "object", properties: {} },
     run: () => ({ result: JSON.parse(JSON.stringify(RATES, (k, v) => (v === Infinity ? "Infinity" : v))) }),
   },
@@ -208,7 +291,7 @@ export function handle(msg) {
         protocolVersion: SUPPORTED.includes(asked) ? asked : SUPPORTED[0],
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER_INFO,
-        instructions: `Korean payroll and labor calculators from ${SITE} . All calculations run locally; inputs are never sent anywhere. ${DISCLAIMER}`,
+        instructions: `Korean payroll, labor and tax calculators from ${SITE} . All calculations run locally; inputs are never sent anywhere. ${DISCLAIMER}`,
       });
     }
     case "ping":

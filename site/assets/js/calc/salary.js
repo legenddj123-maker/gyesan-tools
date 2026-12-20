@@ -51,7 +51,8 @@ export function earnedIncomeTaxCredit(calculated, gross) {
 export function pensionMonthly(taxableMonthly) {
   const p = RATES.pension;
   if (taxableMonthly <= 0) return 0;
-  const base = Math.min(Math.max(taxableMonthly, p.monthlyFloor), p.monthlyCap);
+  // 기준소득월액은 1,000원 미만을 버린다 (국민연금법 시행령 제5조)
+  const base = Math.min(Math.max(Math.floor(taxableMonthly / 1000) * 1000, p.monthlyFloor), p.monthlyCap);
   return floor10(base * p.employeeRate);
 }
 

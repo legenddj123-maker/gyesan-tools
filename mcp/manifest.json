@@ -1,9 +1,9 @@
 {
   "manifest_version": "0.2",
   "name": "gyesan-tools",
-  "display_name": "계산해봄 Korean payroll & labor calculators",
+  "display_name": "계산해봄 Korean payroll, labor & tax calculators",
   "version": "1.0.0",
-  "description": "Korean take-home pay, 주휴수당, 퇴직금, 실업급여, 만 나이, 건강보험 피부양자 calculators with official rate sources. Runs locally, no network.",
+  "description": "Korean take-home pay, 4대보험 employer/employee shares, 연말정산 refund, 연차, 육아휴직 급여, 주휴수당, 퇴직금, 실업급여, 만 나이, 건강보험 피부양자 calculators with official rate sources. Runs locally, no network.",
   "long_description": "Same calculation code as the 계산해봄 website (https://legenddj123-maker.github.io/gyesan-tools/). Every statutory rate carries its legal source, status (enacted or government proposal) and effective date, and is re-checked weekly.",
   "author": {
     "name": "계산해봄",
@@ -51,6 +51,22 @@
       "description": "Korean health insurance dependent eligibility (건강보험 피부양자)"
     },
     {
+      "name": "korea_year_end_tax",
+      "description": "Korean year-end tax settlement refund (연말정산 환급)"
+    },
+    {
+      "name": "korea_social_insurance",
+      "description": "Korean social insurance, employee and employer shares (4대보험)"
+    },
+    {
+      "name": "korea_annual_leave",
+      "description": "Korean annual paid leave days and allowance (연차)"
+    },
+    {
+      "name": "korea_parental_leave_pay",
+      "description": "Korean parental leave benefit (육아휴직 급여)"
+    },
+    {
       "name": "korea_rates",
       "description": "Current Korean statutory rates (요율·기준 금액)"
     }
@@ -63,7 +79,11 @@
     "labor",
     "severance",
     "unemployment",
-    "minimum wage"
+    "minimum wage",
+    "year-end-tax",
+    "annual-leave",
+    "parental-leave",
+    "social-insurance"
   ],
   "compatibility": {
     "runtimes": {

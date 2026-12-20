@@ -1,8 +1,8 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.legenddj123-maker/gyesan-tools",
-  "title": "계산해봄 Korean payroll & labor calculators",
-  "description": "Korean payroll & labor calculators: take-home pay, severance, unemployment, age, with sources",
+  "title": "계산해봄 Korean payroll, labor & tax calculators",
+  "description": "Korean payroll, tax & labor calculators: 4대보험, 연말정산, 연차, 육아휴직, severance, with sources",
   "version": "1.0.0",
   "websiteUrl": "https://legenddj123-maker.github.io/gyesan-tools/mcp/",
   "repository": {

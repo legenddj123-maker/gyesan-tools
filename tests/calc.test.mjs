@@ -124,3 +124,123 @@ test("퇴직금: 윤년 1년 판정", () => {
   assert.equal(severancePay({ startDate: "2024-01-01", endDate: "2024-12-31", last3MonthsWages: 9000000 }).eligible, false);
   assert.equal(severancePay({ startDate: "2024-01-01", endDate: "2025-01-01", last3MonthsWages: 9000000 }).eligible, true);
 });
+
+// ---- 2026-12-20 추가: 4대보험, 연차, 육아휴직, 연말정산 ----
+import { socialInsurance } from "../site/assets/js/calc/insurance.js";
+import { annualLeave, daysForYear } from "../site/assets/js/calc/leave.js";
+import { parentalLeavePay } from "../site/assets/js/calc/parental.js";
+import { yearEndTax, cardDeduction, estimatedPremiums } from "../site/assets/js/calc/yearend.js";
+
+test("4대보험 월 300만 원, 150명 미만, 산재 1.47%", () => {
+  const r = socialInsurance({ monthlyPay: 3000000 });
+  assert.equal(r.employee.pension, 150000);
+  assert.equal(r.employee.health, 107850);
+  assert.equal(r.employee.care, 14990);
+  assert.equal(r.employee.employment, 27000);
+  assert.equal(r.employer.employment, 27000 + 7500); // 실업급여 0.9% + 고용안정 0.25%
+  assert.equal(r.employer.industrialAccident, 44100);
+  assert.equal(r.employer.total, 150000 + 107850 + 14990 + 34500 + 44100);
+  assert.equal(r.total, r.employee.total + r.employer.total);
+});
+
+test("4대보험 규모별 고용안정 요율과 정부안", () => {
+  assert.equal(socialInsurance({ monthlyPay: 3000000, companySize: "over1000" }).employer.employment, 27000 + 25500);
+  assert.equal(socialInsurance({ monthlyPay: 3000000, useProposedEmployment: true }).employee.employment, 30000);
+  assert.equal(socialInsurance({ monthlyPay: 3000000, industrialRate: 0.007 }).employer.industrialAccident, 21000);
+  assert.throws(() => socialInsurance({ monthlyPay: 1, companySize: "x" }));
+});
+
+test("연차 n년 차 일수: 15일에서 2년마다 1일, 최대 25일", () => {
+  assert.equal(daysForYear(1), 15);
+  assert.equal(daysForYear(2), 15);
+  assert.equal(daysForYear(3), 16);
+  assert.equal(daysForYear(5), 17);
+  assert.equal(daysForYear(21), 25);
+  assert.equal(daysForYear(30), 25);
+});
+
+test("연차: 1년 만에 퇴사하면 11일, 하루 더 근무하면 26일", () => {
+  const a = annualLeave({ startDate: "2025-01-01", asOf: "2026-01-01", leaving: true });
+  assert.equal(a.total, 11);
+  const b = annualLeave({ startDate: "2025-01-01", asOf: "2026-01-02", leaving: true });
+  assert.equal(b.total, 26);
+  const c = annualLeave({ startDate: "2025-01-01", asOf: "2026-01-01" }); // 계속 근무 중
+  assert.equal(c.total, 26);
+  assert.equal(annualLeave({ startDate: "2026-01-31", asOf: "2026-02-28" }).firstYearDays, 1); // 말일 보정
+  assert.equal(annualLeave({ startDate: "2026-01-31", asOf: "2026-02-27" }).firstYearDays, 0);
+});
+
+test("연차수당: 최저임금 월급 1일분 85,600원, 주 15시간 미만은 연차 없음", () => {
+  const r = annualLeave({ startDate: "2025-01-01", asOf: "2026-06-01", monthlyWage: 2236300, unusedDays: 3 });
+  assert.equal(r.monthlyHours, 209);
+  assert.equal(r.dailyWage, 85600);
+  assert.equal(r.allowance, 256800);
+  assert.equal(annualLeave({ startDate: "2025-01-01", asOf: "2026-06-01", weeklyHours: 14 }).total, 0);
+  assert.equal(annualLeave({ startDate: "2025-01-01", asOf: "2026-06-01", weeklyHours: 20, monthlyWage: 1000000 }).monthlyHours, 104);
+});
+
+test("육아휴직 급여: 월 300만 원 12개월 = 250x3 + 200x3 + 160x6", () => {
+  const r = parentalLeavePay({ monthlyWage: 3000000, months: 12 });
+  assert.deepEqual(r.months.map((m) => m.pay), [2500000, 2500000, 2500000, 2000000, 2000000, 2000000, 1600000, 1600000, 1600000, 1600000, 1600000, 1600000]);
+  assert.equal(r.total, 23100000);
+});
+
+test("육아휴직 급여: 하한 70만 원, 7개월부터 80%", () => {
+  const low = parentalLeavePay({ monthlyWage: 600000, months: 7 });
+  assert.ok(low.months.every((m) => m.pay === 700000));
+  assert.equal(parentalLeavePay({ monthlyWage: 1500000, months: 7 }).months[6].pay, 1200000);
+});
+
+test("6+6 부모육아휴직제와 한부모 특례", () => {
+  const r = parentalLeavePay({ monthlyWage: 5000000, months: 6, type: "sixPlusSix" });
+  assert.deepEqual(r.months.map((m) => m.pay), [2500000, 2500000, 3000000, 3500000, 4000000, 4500000]);
+  const s = parentalLeavePay({ monthlyWage: 5000000, months: 4, type: "singleParent" });
+  assert.deepEqual(s.months.map((m) => m.pay), [3000000, 3000000, 3000000, 2000000]);
+  assert.equal(parentalLeavePay({ monthlyWage: 3000000, months: 30 }).months.length, 18);
+});
+
+test("신용카드 소득공제: 25% 문턱은 신용카드부터, 한도와 추가한도", () => {
+  const c = cardDeduction(45000000, { credit: 15000000, debit: 5000000, marketTransit: 1000000 });
+  assert.equal(c.deduction, 562500 + 1500000 + 400000);
+  const big = cardDeduction(40000000, { debit: 30000000, marketTransit: 5000000 });
+  // 체크 (3,000만-1,000만)x30% = 600만 + 시장 500만x40% = 200만 → 기본 300만 + 추가 min(500만, 200만, 300만)
+  assert.equal(big.deduction, 3000000 + 2000000);
+  assert.equal(cardDeduction(40000000, { debit: 30000000, children: 3 }).limit, 4000000); // 자녀 2명까지 50만씩
+  assert.equal(cardDeduction(80000000, { credit: 1e8 }).limit, 2500000);
+});
+
+test("연말정산 총급여 4,500만 원 손계산 대조", () => {
+  const r = yearEndTax({ gross: 45000000, prepaidTax: 1500000, credit: 15000000, debit: 5000000, marketTransit: 1000000, pensionSavings: 3000000 });
+  assert.equal(r.earnedIncome, 33000000);
+  assert.equal(r.taxBase, 33000000 - 1500000 - r.premiums.pension - r.premiums.health - r.premiums.employment - 2462500);
+  assert.equal(r.earnedCredit, 660000);
+  assert.equal(r.pensionCredit, 450000);
+  assert.equal(r.determined, Math.floor((r.calculated - 660000 - 450000) / 10) * 10);
+  assert.equal(r.refund, 1650000 - r.totalDetermined);
+});
+
+test("연말정산: 자녀·월세·혼인 공제, 표준세액공제 선택", () => {
+  const base = { gross: 50000000, prepaidTax: 2000000 };
+  const a = yearEndTax(base);
+  const k = yearEndTax({ ...base, childrenForCredit: 3 });
+  assert.equal(k.childCredit, 950000);
+  assert.ok(yearEndTax({ ...base, rent: 6000000 }).rentCredit === 1020000);
+  assert.equal(yearEndTax({ gross: 90000000, rent: 6000000 }).rentCredit, 0); // 총급여 8천 초과
+  assert.equal(yearEndTax({ ...base, married: true }).determined, Math.max(a.determined - 500000, 0));
+  assert.equal(a.prepaidTax === 2000000 && a.refund, 2200000 - a.totalDetermined);
+  assert.equal(yearEndTax({ gross: 45000000 }).refund, undefined); // 기납부세액 없으면 환급액 대신 결정세액만
+  const p = estimatedPremiums(36000000);
+  assert.equal(p.employment, 27000 * 12);
+});
+
+test("신용카드 공제 총급여 7천만 원 경계와 초과 구간 추가한도", () => {
+  assert.equal(cardDeduction(70000000, { credit: 1e9 }).limit, 3000000); // 7천 이하
+  assert.equal(cardDeduction(70000001, { credit: 1e9 }).limit, 2500000);
+  assert.equal(cardDeduction(70000000, { credit: 1e9, children: 1 }).limit, 3500000);
+  assert.equal(cardDeduction(80000000, { credit: 1e9, children: 1 }).limit, 2750000);
+  assert.equal(cardDeduction(80000000, { credit: 1e9, children: 2 }).limit, 3000000);
+  // 8천만: 문턱 2,000만은 신용카드로 채우고, 체크 4,000만x30% = 1,200만 → 기본 250만, 시장 1,000만x40% = 400만 → 추가한도 200만
+  assert.equal(cardDeduction(80000000, { credit: 20000000, debit: 40000000, marketTransit: 10000000 }).deduction, 2500000 + 2000000);
+  // 추가한도는 전통시장·대중교통 공제액을 넘지 못한다
+  assert.equal(cardDeduction(40000000, { debit: 40000000, marketTransit: 1000000 }).deduction, 3000000 + 400000);
+});

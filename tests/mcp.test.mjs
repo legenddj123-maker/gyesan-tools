@@ -20,10 +20,10 @@ test("MCP 알림에는 답하지 않고, 모르는 메서드는 오류", () => {
   assert.equal(handle({ jsonrpc: "2.0", id: 3, method: "nope" }).error.code, -32601);
 });
 
-test("MCP tools/list: 도구 7개, run 함수는 노출하지 않음", () => {
+test("MCP tools/list: 도구 11개, run 함수는 노출하지 않음", () => {
   const { tools } = handle({ jsonrpc: "2.0", id: 1, method: "tools/list" }).result;
   assert.equal(tools.length, TOOLS.length);
-  assert.equal(tools.length, 7);
+  assert.equal(tools.length, 11);
   for (const t of tools) {
     assert.equal(t.run, undefined);
     assert.equal(t.inputSchema.type, "object");
@@ -80,4 +80,28 @@ test("MCP stdio로 실제 왕복", async () => {
   assert.equal(lines[0].id, 1);
   assert.equal(lines[1].id, 2);
   assert.equal(lines[1].result.structuredContent.result.weeklyHoliday, 48000);
+});
+
+test("MCP 새 도구 4개는 사이트 계산과 같다", async () => {
+  const { yearEndTax } = await import("../site/assets/js/calc/yearend.js");
+  const { socialInsurance } = await import("../site/assets/js/calc/insurance.js");
+  const { parentalLeavePay } = await import("../site/assets/js/calc/parental.js");
+  const y = call("korea_year_end_tax", { gross: 45000000, prepaidTax: 1500000, credit: 15000000 });
+  assert.deepEqual(y.structuredContent.result, yearEndTax({ gross: 45000000, prepaidTax: 1500000, credit: 15000000 }));
+  assert.ok(y.structuredContent.sources.yearEnd.source);
+  const s = call("korea_social_insurance", { monthlyPay: 3000000, companySize: "over1000" });
+  assert.deepEqual(s.structuredContent.result, socialInsurance({ monthlyPay: 3000000, companySize: "over1000" }));
+  assert.equal(call("korea_social_insurance", { monthlyPay: 1, companySize: "huge" }).isError, true);
+  const p = call("korea_parental_leave_pay", { monthlyWage: 3000000, months: 12 });
+  assert.equal(p.structuredContent.result.total, parentalLeavePay({ monthlyWage: 3000000, months: 12 }).total);
+  assert.equal(call("korea_parental_leave_pay", { monthlyWage: 3000000, months: 19 }).isError, true);
+  const l = call("korea_annual_leave", { startDate: "2025-01-01", asOf: "2026-01-01", leaving: true });
+  assert.equal(l.structuredContent.result.total, 11);
+  assert.equal(call("korea_annual_leave", { startDate: "2026-01-01", asOf: "2025-01-01" }).isError, true);
+});
+
+test("manifest 도구 목록은 서버 도구와 같다", async () => {
+  const { readFileSync } = await import("node:fs");
+  const m = JSON.parse(readFileSync(new URL("../mcp/manifest.json", import.meta.url)));
+  assert.deepEqual(m.tools.map((t) => t.name), TOOLS.map((t) => t.name));
 });

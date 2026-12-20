@@ -1,0 +1,49 @@
+<div class="card">
+  <form id="f" class="form-grid">
+    <div><label for="wage">월 통상임금 (세전)<span class="hint">기본급 + 고정 수당. 상여·성과급은 빼요</span></label><input id="wage" type="text" inputmode="numeric" data-money value="3000000"><span class="hint readout"></span></div>
+    <div class="row2">
+      <div><label for="months">휴직 개월 수</label><input id="months" type="number" min="1" max="18" value="12"></div>
+      <div><label for="type">구분</label>
+        <select id="type"><option value="standard" selected>일반</option><option value="sixPlusSix">6+6 부모육아휴직제</option><option value="singleParent">한부모</option></select></div>
+    </div>
+    <button class="primary" type="submit">육아휴직 급여 계산하기</button>
+  </form>
+</div>
+<div id="result" class="card result" aria-live="polite">
+  <div>휴직 기간 받는 육아휴직 급여 합계</div>
+  <div class="big" id="total"></div>
+  <div class="hint" id="avg"></div>
+  <div id="msg"></div>
+  <table class="breakdown"><thead><tr><th>개월</th><th>지급률·상한</th><th>월 급여</th></tr></thead><tbody id="rows"></tbody></table>
+  <p class="hint">2025년 1월 1일 이후 휴직 기준 참고용 추정치예요. 실제 지급액과 자격은 고용센터(고용24) 심사로 정해져요.</p>
+</div>
+<!--AD-->
+<script type="module">
+import { parentalLeavePay } from "../../assets/js/calc/parental.js";
+import { won, readNumber, moneyInputs, show } from "../../assets/js/ui.js";
+moneyInputs();
+const $ = (id) => document.getElementById(id);
+$("f").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const type = $("type").value;
+  const r = parentalLeavePay({ monthlyWage: readNumber($("wage")), months: Number($("months").value) || 0, type });
+  $("total").textContent = won(r.total);
+  $("avg").textContent = r.months.length ? `${r.months.length}개월, 월평균 ${won(r.average)}` : "";
+  $("msg").innerHTML = type === "sixPlusSix" ? '<p class="notice">6+6은 생후 18개월 안의 같은 자녀를 두고 부모가 모두 육아휴직을 쓸 때, 각자 첫 6개월에 적용돼요. 부모 각각 계산해서 더하세요.</p>'
+    : Number($("months").value) > 12 ? '<p class="notice">1년을 넘는 휴직(최대 1년 6개월)은 부모가 각각 3개월 이상 쓰거나 한부모, 중증 장애아동 부모일 때 가능해요.</p>' : "";
+  $("rows").innerHTML = r.months.map((m) => `<tr><td>${m.month}개월</td><td>${m.ratio * 100}%, 상한 ${(m.cap / 10000).toLocaleString()}만</td><td>${won(m.pay)}${m.floored ? " (하한)" : m.capped ? " (상한)" : ""}</td></tr>`).join("")
+    + `<tr class="total"><td>합계</td><td></td><td>${won(r.total)}</td></tr>`;
+  show($("result"));
+});
+$("f").requestSubmit();
+</script>
+<article>
+<h2>육아휴직 급여는 이렇게 나와요</h2>
+<p>2025년 1월부터 육아휴직 급여가 크게 올랐어요. 휴직 1~3개월은 통상임금의 100%를 월 250만 원까지, 4~6개월은 100%를 월 200만 원까지, 7개월째부터는 80%를 월 160만 원까지 받아요. 통상임금이 낮아도 월 70만 원은 보장돼요(고용보험법 시행령 제95조). 예를 들어 월 통상임금 300만 원인 사람이 1년을 쉬면 250만 원×3 + 200만 원×3 + 160만 원×6 = 2,310만 원이에요.</p>
+<h2>사후지급금이 없어졌어요</h2>
+<p>예전에는 급여의 25%를 떼어 두었다가 복직하고 6개월을 더 다녀야 줬는데, 2025년부터는 이 사후지급금이 없어져서 휴직 중에 전액을 받아요.</p>
+<h2>6+6 부모육아휴직제</h2>
+<p>생후 18개월 안의 자녀를 두고 엄마와 아빠가 모두 육아휴직을 쓰면, 각자 첫 6개월 동안 통상임금의 100%를 받고 상한이 매달 올라가요. 상한은 1개월 250만 원, 2개월 250만 원, 3개월 300만 원, 4개월 350만 원, 5개월 400만 원, 6개월 450만 원이에요. 부모 둘 다 통상임금이 450만 원 이상이면 6개월 동안 둘이 합쳐 최대 4,000만 원(1명당 2,000만 원)을 받아요. 동시에 써도 되고 차례로 써도 돼요.</p>
+<h2>받을 수 있는 사람</h2>
+<p>육아휴직을 시작하기 전까지 고용보험 피보험 단위기간이 180일 이상이어야 하고, 자녀가 만 8세 이하이거나 초등학교 2학년 이하여야 해요. 휴직 기간은 기본 1년이고, 부모가 각각 3개월 이상 쓰거나 한부모, 중증 장애아동의 부모라면 1년 6개월까지 쓸 수 있어요. 신청은 휴직을 시작한 지 1개월 뒤부터, 끝난 뒤 12개월 안에 고용24에서 해요.</p>
+</article>
