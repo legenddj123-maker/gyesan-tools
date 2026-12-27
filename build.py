@@ -187,6 +187,8 @@ def static_pages():
                '<h2>광고와 쿠키</h2><p>사이트는 Google AdSense 등 제3자 광고를 게재할 수 있어요. Google을 포함한 제3자 공급업체는 쿠키를 사용해 사용자의 이전 방문 기록을 바탕으로 광고를 게재해요. '
                'Google은 광고 쿠키를 사용해 사용자가 이 사이트나 다른 사이트를 방문한 기록을 기반으로 광고를 제공할 수 있어요. 사용자는 <a href="https://adssettings.google.com" rel="nofollow">Google 광고 설정</a>에서 맞춤 광고를 끌 수 있고, '
                '<a href="https://www.aboutads.info" rel="nofollow">www.aboutads.info</a>에서 제3자 공급업체의 쿠키 사용을 거부할 수 있어요.</p>'
+               '<h2 id="app">계산해봄 앱</h2><p>계산해봄 모바일 앱(iOS·Android)도 회원가입이 없고, 입력한 금액은 기기 안에서만 계산되며 어디에도 전송·저장되지 않아요. '
+               '앱은 개인정보, 위치, 연락처, 사진 등 어떤 권한도 요청하지 않아요. 앱에 광고가 추가되면 광고 SDK(Google AdMob)가 광고 식별자를 사용할 수 있고, 이 경우 이 문서를 먼저 고친 뒤 적용해요.</p>'
                '<h2>접속 기록</h2><p>호스팅 사업자(GitHub)가 보안을 위해 IP 주소 등 접속 기록을 처리할 수 있어요.</p>'
                f'<h2>문의</h2><p>{esc(contact)}</p><p>시행일: 2026-12-19</p></article>')
     render("privacy/", f'개인정보처리방침 | {SITE["name"]}', "개인정보처리방침과 광고 쿠키 안내", privacy, "../")
