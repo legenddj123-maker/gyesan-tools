@@ -15,6 +15,7 @@ import { socialInsurance, COMPANY_SIZES } from "../site/assets/js/calc/insurance
 import { annualLeave } from "../site/assets/js/calc/leave.js";
 import { parentalLeavePay } from "../site/assets/js/calc/parental.js";
 import { yearEndTax } from "../site/assets/js/calc/yearend.js";
+import { freelancerWithholding, SPECIAL_JOBS } from "../site/assets/js/calc/withholding.js";
 import { freelancerRefund } from "../site/assets/js/calc/freelancer.js";
 
 export const SERVER_INFO = { name: "gyesan-tools", title: "계산해봄 Korean payroll, labor & tax calculators", version: "1.0.0" };
@@ -175,6 +176,23 @@ export const TOOLS = [
     run: (a) => ({ result: yearEndTax(a), sources: src("yearEnd", "incomeTax"), page: SITE + "tools/year-end-tax/" }),
   },
   {
+    name: "korea_freelancer_withholding",
+    title: "Korean freelancer withholding, 3.3% to 2.2% from 2027 (프리랜서 원천징수)",
+    description: `Withholding on Korean freelancer (personal service business income) payments. The rate depends on the payment date, not the work date: 3.3% (3% income tax + 0.3% local) for payments through 2026-12-31 and 2.2% (2% + 0.2%) from ${RATES.withholding.changeDate} (Income Tax Act art. 129, Act No. 22151). Insurance solicitors, door-to-door sellers, beverage delivery sellers and medical/health services stay at 3.3%; foreign pro athletes 22%. Computes net from gross or the contract gross needed for a target net, and how the lower withholding shifts the following May's income tax refund (simple expense rate, no other income).`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        amount: num("Amount per payment, KRW: contract gross if direction is gross, desired take-home if net", { minimum: 0, maximum: 100000000000 }),
+        direction: { type: "string", enum: ["gross", "net"], description: "gross = amount is before withholding (세전); net = amount is the target take-home, solve for gross (세후 역산). Default gross" },
+        payDate: date("Date the money is actually paid YYYY-MM-DD (지급일)"),
+        job: { type: "string", enum: [...RATES.freelancer.codes.map((c) => c[0]), ...Object.keys(SPECIAL_JOBS)], description: "NTS industry code or special job: " + [...RATES.freelancer.codes.map((c) => `${c[0]}=${c[1]}`), ...Object.entries(SPECIAL_JOBS).map(([k, v]) => `${k}=${v}`)].join(", ") + ". Default 940909" },
+        timesPerYear: { type: "integer", minimum: 1, maximum: 365, description: "How many such payments per year, for the yearly comparison. Default 12" },
+      },
+      required: ["amount", "payDate"],
+    },
+    run: (a) => ({ result: freelancerWithholding(a), sources: src("withholding", "freelancer"), page: SITE + "tools/freelancer-withholding/" }),
+  },
+  {
     name: "korea_freelancer_tax_refund",
     title: "Korean freelancer 3.3% income tax refund (프리랜서 3.3% 종합소득세 환급)",
     description: `Estimates the May comprehensive income tax refund for a Korean freelancer paid with 3.3% withholding (personal service business income only), income year ${RATES.freelancer.incomeYear}, filed with the simple expense rate (단순경비율): expense = revenue x industry rate (lower excess rate above 40M KRW), basic deduction 1.5M per person, national pension deduction, progressive tax, 70,000 KRW standard credit, 10% local income tax. Expense rates are the ${RATES.freelancer.expenseRateYear} income-year NTS notice until the next one is published. Flags cases where the simple rate does not apply (prior-year revenue 36M+ or current 75M+).`,
@@ -186,11 +204,12 @@ export const TOOLS = [
         dependents: { type: "integer", minimum: 0, maximum: 20, description: "Basic deduction persons besides the taxpayer. Default 0" },
         pensionPaid: num("National pension premiums paid directly during the year, KRW. Default 0", { minimum: 0 }),
         prevYearIncome: num("Prior-year revenue, KRW, to check simple expense rate eligibility", { minimum: 0 }),
-        prepaidTax: num("Income tax withheld, excluding local tax, KRW. Default 3% of revenue", { minimum: 0 }),
+        paidAfterChange: num("Part of this income-year revenue actually paid on or after 2027-01-01, KRW; withheld at 2% instead of 3%. Default 0", { minimum: 0 }),
+        prepaidTax: num("Income tax withheld, excluding local tax, KRW. Default: estimated from the withholding rates", { minimum: 0 }),
       },
       required: ["income"],
     },
-    run: (a) => ({ result: freelancerRefund(a), sources: src("freelancer", "incomeTax"), page: SITE + "tools/freelancer-tax-refund/" }),
+    run: (a) => ({ result: freelancerRefund(a), sources: src("freelancer", "incomeTax", "withholding"), page: SITE + "tools/freelancer-tax-refund/" }),
   },
   {
     name: "korea_social_insurance",
@@ -248,7 +267,7 @@ export const TOOLS = [
   {
     name: "korea_rates",
     title: "Current Korean statutory rates (요율·기준 금액)",
-    description: "Returns the Korean statutory rates and amounts these tools use (minimum wage, social insurance rates incl. employer-only levies, income tax brackets, year-end settlement deductions and credits, freelancer simple expense rates, unemployment benefit, parental leave benefit, annual leave, health insurance dependent thresholds), each with its legal source, status (enacted or government proposal) and effective date.",
+    description: "Returns the Korean statutory rates and amounts these tools use (minimum wage, social insurance rates incl. employer-only levies, income tax brackets, year-end settlement deductions and credits, freelancer withholding and simple expense rates, unemployment benefit, parental leave benefit, annual leave, health insurance dependent thresholds), each with its legal source, status (enacted or government proposal) and effective date.",
     inputSchema: { type: "object", properties: {} },
     run: () => ({ result: JSON.parse(JSON.stringify(RATES, (k, v) => (v === Infinity ? "Infinity" : v))) }),
   },

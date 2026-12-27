@@ -12,4 +12,5 @@
 | social-insurance | 4대보험 사업주 부담 계산기 2027 |
 | annual-leave | 연차 계산기 퇴사 |
 | parental-leave | 육아휴직 급여 계산기 6+6 |
+| freelancer-withholding | 프리랜서 2.2% 계산기 / 프리랜서 원천징수 2.2% 세전 역산 |
 | freelancer-tax-refund | 프리랜서 3.3% 환급 계산기 / 940909 단순경비율 환급 |

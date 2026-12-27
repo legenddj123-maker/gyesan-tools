@@ -1,0 +1,87 @@
+<div class="card">
+  <form id="f" class="form-grid">
+    <div><label for="dir">무엇을 알고 있나요?</label>
+      <select id="dir"><option value="gross" selected>계약 금액(세전)을 알아요 → 받을 돈 계산</option><option value="net">받을 돈(세후)을 정했어요 → 계약 금액 역산</option></select></div>
+    <div><label for="amount">한 번에 받는 금액</label><input id="amount" type="text" inputmode="numeric" data-money value="2000000"><span class="hint readout"></span></div>
+    <div><label for="date">돈을 받는 날 (지급일)<span class="hint">일한 날이 아니라 실제로 입금되는 날이에요</span></label><input id="date" type="date" value="2027-01-10" required></div>
+    <div><label for="job">하는 일<span class="hint">업종코드를 모르면 기타자영업(940909)</span></label><select id="job"></select></div>
+    <div><label for="times">1년에 몇 번 받나요?<span class="hint">5월 종합소득세 영향을 볼 때만 써요. 매달이면 12</span></label><input id="times" type="number" min="1" max="365" value="12"></div>
+    <button class="primary" type="submit">떼는 세금 계산하기</button>
+  </form>
+</div>
+<div id="result" class="card result" aria-live="polite">
+  <div id="label"></div>
+  <div class="big" id="big"></div>
+  <div id="msg"></div>
+  <table class="breakdown"><tbody id="rows"></tbody></table>
+  <div id="yearbox">
+    <h3>1년으로 보면</h3>
+    <table class="breakdown"><thead><tr><th>같은 금액을 1년 내내</th><th>3.3%일 때</th><th>2.2%일 때</th></tr></thead><tbody id="year"></tbody></table>
+    <p class="hint" id="yearhint"></p>
+  </div>
+  <p class="hint">참고용 추정치예요. 소득세와 지방소득세는 각각 10원 미만을 버리고 계산해요. 지급하는 쪽의 처리 방식에 따라 몇십 원 차이가 날 수 있어요.</p>
+</div>
+<!--AD-->
+<script type="module">
+import { freelancerWithholding, SPECIAL_JOBS } from "../../assets/js/calc/withholding.js";
+import { RATES } from "../../assets/js/calc/rates.js";
+import { won, readNumber, moneyInputs, rows, show } from "../../assets/js/ui.js";
+moneyInputs();
+const $ = (id) => document.getElementById(id);
+const pct = (x) => `${+(x * 100).toFixed(2)}%`;
+$("job").innerHTML = RATES.freelancer.codes.map(([c, n]) => `<option value="${c}">${c} ${n}</option>`).join("")
+  + Object.entries(SPECIAL_JOBS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+const may = (x) => (x >= 0 ? `${won(x)} 환급` : `${won(-x)} 추가 납부`);
+$("f").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const net = $("dir").value === "net";
+  const r = freelancerWithholding({ amount: readNumber($("amount")), direction: $("dir").value, payDate: $("date").value,
+    job: $("job").value, timesPerYear: Number($("times").value) || 1 });
+  $("label").textContent = net ? "계약서에 적을 세전 금액" : "통장에 들어오는 금액";
+  $("big").textContent = won(net ? r.gross : r.net);
+  const why = {
+    after: `<p class="good">2027년 1월 1일 이후에 받는 돈이라 ${pct(r.effectiveRate)}만 떼요. 3.3%일 때보다 ${won(r.extraPerPayment)} 더 들어와요.</p>`,
+    before: `<p class="notice">2026년 12월 31일까지 받는 돈이라 아직 3.3%를 떼요. 같은 일을 해도 2027년 1월 1일 이후에 입금되면 2.2%예요.</p>`,
+    kept: `<p class="notice">이 직종은 2027년에도 3.3%가 그대로예요(소득세법 제129조제1항제3호 가목·나목).${r.job === "medical" ? " 의료보건 용역의 정확한 범위는 시행령이 나와야 확정돼요." : ""}</p>`,
+    foreignAthlete: `<p class="notice">프로스포츠구단과 계약한 외국인 직업운동가는 소득세 20%와 지방소득세 2%를 떼요.</p>`,
+  };
+  $("msg").innerHTML = why[r.reason];
+  rows($("rows"), [
+    ["세전 금액", won(r.gross)],
+    [`소득세 (${pct(r.rate)})`, `-${won(r.incomeTax)}`],
+    [`지방소득세 (소득세의 10%)`, `-${won(r.localTax)}`],
+    ["실제 받는 금액", won(r.net), "total"],
+  ]);
+  const y = r.year;
+  $("yearbox").hidden = !y;
+  if (y) {
+    $("year").innerHTML = [
+      [`미리 떼는 세금 (${y.times}번)`, won(y.prepaidBefore), won(y.prepaidAfter)],
+      ["실제 1년 세금 (추정)", won(y.yearTax), won(y.yearTax)],
+      ["다음 해 5월", may(y.mayBefore), may(y.mayAfter)],
+    ].map((c) => `<tr>${c.map((x) => `<td>${x}</td>`).join("")}</tr>`).join("");
+    $("yearhint").textContent = `1년 동안 ${won(y.extraCash)}을 먼저 받는 대신, 5월에 돌려받는 돈이 그만큼 줄거나 더 낼 돈이 늘어요. 다른 소득, 부양가족, 국민연금 공제가 없고 단순경비율(2025년 귀속 고시)로 신고하는 경우의 추정이에요.`
+      + (y.simpleRateEligible ? (y.prevYearCaution ? " 전년 수입도 3,600만 원 이상이었다면 단순경비율을 쓸 수 없어서 실제 세금은 이보다 많을 수 있어요." : "") : " 1년 수입이 7,500만 원 이상이면 단순경비율을 쓸 수 없어서 실제 세금은 이보다 훨씬 많을 수 있어요.");
+  }
+  show($("result"));
+});
+$("f").requestSubmit();
+</script>
+<article>
+<h2>2027년 1월 1일부터 3.3%가 2.2%로 바뀌어요</h2>
+<p>프리랜서에게 돈을 줄 때 미리 떼는 소득세율이 3%에서 2%로 내려갔어요. 소득세의 10%인 지방소득세를 더하면 3.3%가 2.2%가 되는 거예요. 근거는 2026년 12월 22일 공포된 소득세법 개정법률(제22151호) 제129조제1항제3호예요. 300만 원을 받는다면 떼는 돈이 99,000원에서 66,000원으로 줄어 통장에 293만 4,000원이 들어와요.</p>
+<h2>기준은 일한 날이 아니라 돈을 받는 날이에요</h2>
+<p>부칙 제16조는 새 세율을 '이 법 시행 이후 소득을 지급하는 경우부터' 적용한다고 정했어요. 그래서 12월에 일을 끝냈어도 1월 10일에 입금되면 2.2%, 1월에 할 일이라도 12월 31일에 선금으로 받으면 그 돈은 3.3%예요. 회사가 1월에 3.3%를 뗐다면 정산을 요청하면 되고, 고쳐 주지 않더라도 더 뗀 세금은 종합소득세 신고 때 이미 낸 세금으로 계산돼요.</p>
+<h2>2027년에도 3.3%가 그대로인 일</h2>
+<ul>
+<li>보험설계사처럼 독립된 자격으로 보험 가입자를 모집하고 모집수당을 받는 사람</li>
+<li>방문판매·후원방문판매를 하고 판매수당이나 후원수당을 받는 사람</li>
+<li>사업장 없이 음료품을 배달 판매하고 판매수당을 받는 사람</li>
+<li>대통령령으로 정하는 의료보건 용역(범위는 시행령 발표 전)</li>
+</ul>
+<p>프로스포츠구단과 계약한 외국인 선수는 20%(지방소득세 포함 22%)가 유지돼요. 강사, 개발자, 디자이너, 작가, 유튜버, 배달 라이더, 대리운전기사는 위 목록에 없어서 2.2%예요.</p>
+<h2>세금이 줄어든 게 아니라 미리 떼는 돈이 줄었어요</h2>
+<p>원천징수는 다음 해 5월에 낼 세금을 미리 조금 내 두는 거예요. 1년 치 세금 자체는 그대로라서, 매달 더 받은 만큼 5월 환급이 줄어요. 환급받던 사람이 더 내는 쪽으로 바뀔 수도 있어요. 예를 들어 기타자영업(940909)으로 매달 200만 원씩 받고 다른 소득과 공제가 없다면, 1년에 26만 4,000원을 먼저 받는 대신 5월 환급이 약 39만 9,000원에서 약 13만 5,000원으로 줄어요. 위 계산기의 '1년으로 보면' 표에서 내 경우를 확인하고, 추가 납부로 나오면 매달 차액을 따로 모아 두는 게 안전해요.</p>
+<h2>실수령액을 맞추려면 세전 금액을 이렇게 정해요</h2>
+<p>"손에 300만 원이 들어오게 해 주세요"라고 계약한다면 300만 원 ÷ 0.978로 거꾸로 계산해요. 답은 약 306만 7,500원이에요. 3.3%를 떼던 때의 약 310만 2,400원보다 적어요. 외주비를 주는 쪽이라면 2027년 지급분부터 역산 공식을 0.967에서 0.978로 바꿔야 해요. 뗀 세금은 지급한 달의 다음 달 10일까지 신고하고 내요.</p>
+</article>

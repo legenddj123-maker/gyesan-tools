@@ -301,3 +301,60 @@ test("연말정산 교육비·기부금 세액공제", () => {
   const cap = yearEndTax({ gross: 30000000, donation: 100000000 });
   assert.equal(cap.donationBase, Math.floor(cap.earnedIncome * 0.3));
 });
+
+import { freelancerWithholding, grossForNet, taxOf } from "../site/assets/js/calc/withholding.js";
+
+test("원천징수: 지급일 경계(12/31 3.3%, 1/1 2.2%)와 직종 예외", () => {
+  const f = (payDate, job) => freelancerWithholding({ amount: 3000000, payDate, job });
+  assert.equal(f("2026-12-31").tax, 99000);
+  assert.equal(f("2027-01-01").tax, 66000);
+  assert.equal(f("2027-01-01").net, 2934000);
+  assert.equal(f("2027-01-01").extraPerPayment, 33000);
+  for (const job of ["940906", "940907", "940908", "medical"]) {
+    assert.equal(f("2027-01-01", job).tax, 99000, job);
+    assert.equal(f("2027-01-01", job).year, undefined);
+  }
+  assert.equal(f("2027-01-01", "foreignAthlete").tax, 660000);
+  assert.equal(f("2027-01-01", "940918").tax, 66000); // 배달 라이더
+  assert.throws(() => f("2027-01-01", "999999"));
+  assert.throws(() => f("", "940909"));
+});
+
+test("원천징수 역산: 실수령액이 정확히 맞고 더 작은 세전 금액은 없다", () => {
+  for (const rate of [0.02, 0.03, 0.2]) {
+    for (const net of [0, 1, 9999, 45454, 1000000, 2934000, 3000000, 123456789]) {
+      const g = grossForNet(net, rate);
+      assert.equal(taxOf(g, rate).net, net, `${net} ${rate}`);
+      for (let x = Math.max(g - 100, 0); x < g; x++) assert.ok(taxOf(x, rate).net < net, `${net} ${rate} ${x}`);
+    }
+  }
+  assert.equal(freelancerWithholding({ amount: 3000000, direction: "net", payDate: "2027-01-10" }).gross, 3067470);
+});
+
+test("원천징수 1년 비교: 더 받은 만큼 5월 환급이 준다", () => {
+  const { year } = freelancerWithholding({ amount: 3000000, payDate: "2027-01-10", timesPerYear: 12 });
+  // 수입 3,600만 x (1 - 64.1%) - 150만 = 과세표준 11,424,000 → 685,440 - 7만 = 615,440, 지방세 61,544
+  assert.equal(year.yearTax, 676984);
+  assert.equal(year.extraCash, 396000);
+  assert.equal(year.mayBefore, 1188000 - 676984);
+  assert.equal(year.mayBefore - year.mayAfter, 396000);
+});
+
+test("프리랜서 환급: 2027년 입금분은 2%만 미리 낸 것으로, 3% 유지 직종은 그대로", () => {
+  const base = freelancerRefund({ income: 30000000, code: "940909" });
+  const late = freelancerRefund({ income: 30000000, code: "940909", paidAfterChange: 3000000 });
+  assert.equal(base.refund - late.refund, 33000);
+  assert.equal(late.prepaidTax, 870000);
+  assert.equal(freelancerRefund({ income: 30000000, code: "940906", paidAfterChange: 3000000 }).prepaidTax, 900000);
+  assert.equal(freelancerRefund({ income: 1000000, paidAfterChange: 9000000 }).prepaidTax, 20000); // 수입보다 크면 수입까지만
+});
+
+test("원천징수 1년 비교: 본문 예시(월 200만)와 단순경비율 주의", () => {
+  const y = freelancerWithholding({ amount: 2000000, payDate: "2027-01-10" }).year;
+  assert.deepEqual([y.extraCash, y.mayBefore, y.mayAfter], [264000, 399344, 135344]);
+  assert.equal(y.prevYearCaution, false);
+  const big = freelancerWithholding({ amount: 3000000, payDate: "2027-01-10" }).year;
+  assert.equal(big.prevYearCaution, true);
+  assert.equal(big.simpleRateEligible, true);
+  assert.equal(freelancerWithholding({ amount: 7000000, payDate: "2027-01-10" }).year.simpleRateEligible, false);
+});

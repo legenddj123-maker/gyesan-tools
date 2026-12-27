@@ -20,10 +20,10 @@ test("MCP 알림에는 답하지 않고, 모르는 메서드는 오류", () => {
   assert.equal(handle({ jsonrpc: "2.0", id: 3, method: "nope" }).error.code, -32601);
 });
 
-test("MCP tools/list: 도구 12개, run 함수는 노출하지 않음", () => {
+test("MCP tools/list: 도구 13개, run 함수는 노출하지 않음", () => {
   const { tools } = handle({ jsonrpc: "2.0", id: 1, method: "tools/list" }).result;
   assert.equal(tools.length, TOOLS.length);
-  assert.equal(tools.length, 12);
+  assert.equal(tools.length, 13);
   for (const t of tools) {
     assert.equal(t.run, undefined);
     assert.equal(t.inputSchema.type, "object");
@@ -113,5 +113,19 @@ test("MCP 프리랜서 3.3% 환급 도구는 사이트 계산과 같다", async 
 test("manifest 도구 목록은 서버 도구와 같다", async () => {
   const { readFileSync } = await import("node:fs");
   const m = JSON.parse(readFileSync(new URL("../mcp/manifest.json", import.meta.url)));
+  assert.deepEqual(m.tools.map((t) => t.name), TOOLS.map((t) => t.name));
+});
+
+test("MCP 프리랜서 원천징수: 지급일로 2.2% 판정, 잘못된 날짜·직종은 오류", () => {
+  const r = call("korea_freelancer_withholding", { amount: 3000000, payDate: "2027-01-10" });
+  assert.equal(r.structuredContent.result.net, 2934000);
+  assert.match(r.structuredContent.sources.withholding.source, /22151/);
+  assert.equal(call("korea_freelancer_withholding", { amount: 3000000, payDate: "2027-02-30" }).isError, true);
+  assert.equal(call("korea_freelancer_withholding", { amount: 3000000, payDate: "2027-01-10", job: "x" }).isError, true);
+});
+
+test("MCP manifest 도구 목록이 서버와 같다", async () => {
+  const { readFileSync } = await import("node:fs");
+  const m = JSON.parse(readFileSync(new URL("../mcp/manifest.json", import.meta.url), "utf8"));
   assert.deepEqual(m.tools.map((t) => t.name), TOOLS.map((t) => t.name));
 });

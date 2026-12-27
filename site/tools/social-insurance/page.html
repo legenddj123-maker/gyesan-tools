@@ -3,7 +3,7 @@
     <div><label for="pay">월 급여 (세전, 비과세 제외)<span class="hint">식대 등 비과세는 빼고 넣어요</span></label><input id="pay" type="text" inputmode="numeric" data-money value="3000000"><span class="hint readout"></span></div>
     <div><label for="size">회사 규모 (상시 근로자 수)</label>
       <select id="size"><option value="under150" selected>150명 미만</option><option value="priority150">150명 이상 우선지원대상기업</option><option value="from150to999">150명 이상 1,000명 미만</option><option value="over1000">1,000명 이상 또는 국가·지자체</option></select></div>
-    <div><label for="ia">산재보험료율 (%)<span class="hint">모르면 그대로. 2026년 전체 평균 1.47%</span></label><input id="ia" type="number" step="0.01" min="0" max="20" value="1.47"></div>
+    <div><label for="ia">산재보험료율 (%)<span class="hint">모르면 그대로. 전체 평균 1.47%(2027년 고시안도 같아요)</span></label><input id="ia" type="number" step="0.01" min="0" max="20" value="1.47"></div>
     <label class="check"><input id="proposed" type="checkbox"> 고용보험 실업급여 정부안 1.0% 적용해 보기 <span class="hint">(현행 0.9%, 2026.9.1. 고용노동부 개편안)</span></label>
     <button class="primary" type="submit">4대보험료 계산하기</button>
   </form>
